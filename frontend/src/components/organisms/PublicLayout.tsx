@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { ArrowRight } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowRight, Menu, X } from 'lucide-react';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { BrandLogo } from '../brand/BrandLogo';
 import { cn } from '../../lib/utils';
@@ -10,21 +11,36 @@ interface PublicLayoutProps {
 }
 
 const NAV_LINKS = [
-  { label: 'Why CreatorIQ?', to: '/product' },
-  { label: 'How it works', to: '/product#how' },
+  { label: 'Product', to: '/product' },
+  { label: 'Methodology', to: '/insights' },
+  { label: 'Model metrics', to: '/model-performance' },
   { label: 'Pricing', to: '/pricing' },
 ];
 
-const FOOTER_LINKS = [
-  { label: 'Methodology', to: '/model-performance' },
+const FOOTER_PRODUCT_LINKS = [
+  { label: 'Platform overview', to: '/product' },
+  { label: 'How signals work', to: '/insights' },
+  { label: 'Model performance', to: '/model-performance' },
   { label: 'Pricing', to: '/pricing' },
-  { label: 'Insights', to: '/insights' },
-  { label: 'Privacy', to: '/privacy' },
+];
+
+const FOOTER_LEGAL_LINKS = [
+  { label: 'Privacy policy', to: '/privacy' },
+  { label: 'Terms of service', to: '/terms' },
 ];
 
 export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
   const { isAuthenticated } = useAuthStore();
   const { pathname, hash } = useLocation();
+  const [openMenuPath, setOpenMenuPath] = useState<string | null>(null);
+  const mobileMenuOpen = openMenuPath === pathname;
+  const setMobileMenuOpen = (next: boolean | ((prev: boolean) => boolean)) => {
+    setOpenMenuPath((prev) => {
+      const isOpen = prev === pathname;
+      const shouldOpen = typeof next === 'function' ? next(isOpen) : next;
+      return shouldOpen ? pathname : null;
+    });
+  };
 
   useEffect(() => {
     if (hash) {
@@ -37,24 +53,49 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [pathname, hash]);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpenMenuPath(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
+
   return (
     <div className="min-h-screen bg-[#FBFAF8] text-[#171717] font-sans antialiased selection:bg-[#FF98C1]/30">
-      <header className="sticky top-0 z-50 border-b border-[#EFEAF3] bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex h-[76px] w-full max-w-[1180px] items-center justify-between gap-6 px-6 sm:px-8">
-          <BrandLogo to="/" size="md" />
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:border focus:border-[#7C5CD6] focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-[#171717] focus:shadow-md focus-visible:ring-2 focus-visible:ring-[#7C5CD6]"
+      >
+        Skip to main content
+      </a>
 
-          <nav className="hidden items-center gap-8 text-[14px] font-medium text-[#625D68] md:flex" aria-label="Main navigation">
+      <header className="sticky top-0 z-50 border-b border-[#EFEAF3] bg-[#FBFAF8]/90 backdrop-blur-md">
+        <div className="mx-auto flex h-[76px] w-full max-w-[1180px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-8">
+          <BrandLogo
+            to="/"
+            size="md"
+            className="shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBFAF8]"
+          />
+
+          <nav
+            className="hidden items-center gap-7 text-[14px] font-medium text-[#625D68] lg:flex"
+            aria-label="Main navigation"
+          >
             {NAV_LINKS.map((link) => {
-              const active = link.to === `${pathname}${hash}`;
+              const active = pathname === link.to;
               return (
                 <Link
                   key={link.to}
                   to={link.to}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'relative py-1.5 transition-colors hover:text-[#171717]',
+                    'relative whitespace-nowrap rounded-md px-1 py-1.5 transition-colors hover:text-[#171717] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBFAF8]',
                     active &&
-                      "font-bold text-[#171717] after:absolute after:inset-x-0 after:-bottom-[2px] after:h-[2px] after:rounded-full after:bg-[#E0548A] after:content-['']"
+                      "font-bold text-[#171717] after:absolute after:inset-x-1 after:-bottom-[2px] after:h-[2px] after:rounded-full after:bg-[#E0548A] after:content-['']"
                   )}
                 >
                   {link.label}
@@ -63,43 +104,203 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
             })}
           </nav>
 
-          <Link
-            to={isAuthenticated ? '/app/dashboard' : '/login'}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#FF98C1] px-5 text-[13px] font-bold text-[#171717] shadow-xs transition-all hover:bg-[#FF86B7] hover:-translate-y-0.5 active:translate-y-0"
-          >
-            {isAuthenticated ? 'Open app' : 'Sign in'}
-            <ArrowRight size={16} aria-hidden="true" />
-          </Link>
+          <div className="hidden items-center gap-2.5 lg:flex">
+            {!isAuthenticated ? (
+              <>
+                <Link
+                  to="/login"
+                  className="inline-flex h-10 items-center whitespace-nowrap rounded-full px-4 text-[13px] font-bold text-[#4A4552] transition-colors hover:bg-[#F1ECFF] hover:text-[#171717] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBFAF8]"
+                >
+                  Sign in
+                </Link>
+                <Link
+                  to="/signup"
+                  className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#F27DA8] bg-[#FF98C1] px-5 text-[13px] font-bold text-[#171717] shadow-xs transition-[background-color,transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:bg-[#FF86B7] hover:shadow-[0_6px_16px_rgba(224,84,138,0.2)] active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBFAF8]"
+                >
+                  Get started
+                  <ArrowRight size={15} aria-hidden="true" />
+                </Link>
+              </>
+            ) : (
+              <Link
+                to="/app/dashboard"
+                className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#F27DA8] bg-[#FF98C1] px-5 text-[13px] font-bold text-[#171717] shadow-xs transition-[background-color,transform] duration-150 hover:-translate-y-0.5 hover:bg-[#FF86B7] active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBFAF8]"
+              >
+                Open app
+                <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2 lg:hidden">
+            <Link
+              to={isAuthenticated ? '/app/dashboard' : '/signup'}
+              className="inline-flex h-9 items-center gap-1 whitespace-nowrap rounded-full border border-[#F27DA8] bg-[#FF98C1] px-2.5 text-[11px] font-bold text-[#171717] transition-colors hover:bg-[#FF86B7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6] sm:px-3.5 sm:text-xs"
+            >
+              {isAuthenticated ? 'Open app' : 'Start free'}
+            </Link>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-public-nav"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5E0E8] bg-white text-[#171717] transition-colors hover:bg-[#F6F3FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6] sm:h-10 sm:w-10"
+            >
+              {mobileMenuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+            </button>
+          </div>
         </div>
+
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <motion.div
+              id="mobile-public-nav"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              className="overflow-hidden border-t border-[#EFEAF3] bg-white lg:hidden"
+            >
+              <nav className="mx-auto flex max-w-[1180px] flex-col gap-1 px-5 py-4" aria-label="Mobile navigation">
+                {NAV_LINKS.map((link) => {
+                  const active = pathname === link.to;
+                  return (
+                    <Link
+                      key={link.to}
+                      to={link.to}
+                      onClick={() => setMobileMenuOpen(false)}
+                      aria-current={active ? 'page' : undefined}
+                      className={cn(
+                        'flex min-h-[44px] items-center justify-between rounded-xl px-3.5 text-sm font-semibold transition-colors',
+                        active
+                          ? 'bg-[#F1ECFF] text-[#4A2E8F]'
+                          : 'text-[#4A4552] hover:bg-[#FBFAF8] hover:text-[#171717]'
+                      )}
+                    >
+                      {link.label}
+                      <ArrowRight size={14} aria-hidden="true" className="opacity-50" />
+                    </Link>
+                  );
+                })}
+                <div className="mt-3 flex flex-col gap-2 border-t border-[#EFEAF3] pt-3">
+                  {!isAuthenticated ? (
+                    <>
+                      <Link
+                        to="/login"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-[#E5E0E8] bg-white px-4 text-sm font-bold text-[#171717] transition-colors hover:bg-[#F6F3FF]"
+                      >
+                        Sign in
+                      </Link>
+                      <Link
+                        to="/signup"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[#F27DA8] bg-[#FF98C1] px-4 text-sm font-bold text-[#171717] transition-colors hover:bg-[#FF86B7]"
+                      >
+                        Create free account
+                        <ArrowRight size={15} aria-hidden="true" />
+                      </Link>
+                    </>
+                  ) : (
+                    <Link
+                      to="/app/dashboard"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[#F27DA8] bg-[#FF98C1] px-4 text-sm font-bold text-[#171717]"
+                    >
+                      Open dashboard
+                      <ArrowRight size={15} aria-hidden="true" />
+                    </Link>
+                  )}
+                </div>
+              </nav>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
 
-      <main>{children}</main>
+      <main id="main-content">{children}</main>
 
-      <footer className="border-t border-[#EFEAF3] bg-white py-12">
-        <div className="mx-auto flex w-full max-w-[1180px] flex-col justify-between gap-6 border-b border-[#EFEAF3] px-6 pb-8 sm:flex-row sm:items-center sm:px-8">
-          <div>
+      <footer className="border-t border-[#EFEAF3] bg-white">
+        <div className="mx-auto grid w-full max-w-[1180px] grid-cols-1 gap-10 px-5 py-14 sm:px-8 md:grid-cols-12">
+          <div className="md:col-span-5">
             <BrandLogo to="/" size="sm" />
-            <p className="mt-2 text-xs text-[#77717F]">
-              Evidence-backed content intelligence for YouTube creators.
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-[#625D68]">
+              Evidence-backed trend discovery and strategy briefs built around how YouTube creators
+              actually decide what to film next.
             </p>
+            <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#D9CEF5] bg-[#F6F3FF] px-3 py-1 text-xs font-semibold text-[#4A2E8F]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#167A59]" aria-hidden="true" />
+              Measured signals separated from model forecasts
+            </div>
           </div>
-          <nav className="flex flex-wrap items-center gap-6 text-xs text-[#625D68]" aria-label="Footer navigation">
-            {FOOTER_LINKS.map((link) => (
-              <Link key={link.to} to={link.to} className="transition-colors hover:text-[#171717]">
-                {link.label}
-              </Link>
-            ))}
-            <Link
-              to={isAuthenticated ? '/app/dashboard' : '/login'}
-              className="font-bold text-[#171717] hover:text-[#7C5CD6] transition-colors"
-            >
-              {isAuthenticated ? 'Dashboard' : 'Sign in'}
-            </Link>
-          </nav>
+
+          <div className="md:col-span-3">
+            <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#6B6573]">
+              Product
+            </h3>
+            <ul className="mt-3 flex flex-col gap-1 text-sm text-[#625D68]">
+              {FOOTER_PRODUCT_LINKS.map((link) => (
+                <li key={link.to}>
+                  <Link
+                    to={link.to}
+                    className="inline-flex py-1.5 transition-colors hover:text-[#171717] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6] rounded"
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="md:col-span-2">
+            <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#6B6573]">
+              Account
+            </h3>
+            <ul className="mt-3 flex flex-col gap-1 text-sm text-[#625D68]">
+              <li>
+                <Link
+                  to={isAuthenticated ? '/app/dashboard' : '/login'}
+                  className="inline-flex py-1.5 transition-colors hover:text-[#171717] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6] rounded"
+                >
+                  {isAuthenticated ? 'Dashboard' : 'Sign in'}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to={isAuthenticated ? '/app/trends' : '/signup'}
+                  className="inline-flex py-1.5 font-semibold text-[#171717] transition-colors hover:text-[#4A2E8F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6] rounded"
+                >
+                  {isAuthenticated ? 'Trend feed' : 'Create account'}
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="md:col-span-2">
+            <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#6B6573]">
+              Legal
+            </h3>
+            <ul className="mt-3 flex flex-col gap-1 text-sm text-[#625D68]">
+              {FOOTER_LEGAL_LINKS.map((link) => (
+                <li key={link.to}>
+                  <Link
+                    to={link.to}
+                    className="inline-flex py-1.5 transition-colors hover:text-[#171717] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6] rounded"
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
-        <div className="mx-auto flex w-full max-w-[1180px] flex-col items-center justify-between gap-4 px-6 pt-6 text-xs text-[#77717F] sm:flex-row sm:px-8">
-          <span>© 2026 CreatorIQ</span>
-          <span>Forecasts are projections, not guarantees.</span>
+
+        <div className="border-t border-[#EFEAF3]">
+          <div className="mx-auto flex w-full max-w-[1180px] flex-col items-start justify-between gap-3 px-5 py-6 text-xs text-[#6B6573] sm:flex-row sm:items-center sm:px-8">
+            <span>© 2026 CreatorIQ. All rights reserved.</span>
+            <span>Forecasts are statistical projections, not guaranteed views.</span>
+          </div>
         </div>
       </footer>
     </div>
