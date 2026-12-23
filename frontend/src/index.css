@@ -96,7 +96,7 @@ body {
   min-height: 100vh;
   background-color: #fbfaf8 !important;
   color: #171717 !important;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* Clean, understated scrollbar that preserves orientation on desktop */

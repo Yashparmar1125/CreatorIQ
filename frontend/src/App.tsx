@@ -1,5 +1,6 @@
 import { createBrowserRouter, RouterProvider, Navigate } from 'react-router';
 import { MotionConfig } from 'framer-motion';
+import { Analytics } from '@vercel/analytics/react';
 import { MainLayout } from './layouts/MainLayout';
 import { OnboardingWizard } from './features/onboarding/components/OnboardingWizard';
 import { LandingPage } from './pages/LandingPage';
@@ -145,7 +146,7 @@ function App() {
     <MotionConfig reducedMotion="user">
       <RouterProvider router={router} />
       <Toaster />
-      {/* <Analytics /> */}
+      <Analytics />
     </MotionConfig>
   );
 }

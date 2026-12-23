@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Calendar, CheckCircle2, FileText, Video } from 'lucide-react';
+import { SPRING_PILL } from './motionTokens';
 import { cn } from '../../lib/utils';
 
 interface ScheduledSlot {
@@ -56,6 +58,7 @@ const DAYS = Array.from({ length: 21 }, (_, i) => i + 9);
  * rendered in CreatorIQ's light ink-bordered SaaS style.
  */
 export const MiniUploadCalendar: React.FC = () => {
+  const prefersReducedMotion = useReducedMotion();
   const [selectedDay, setSelectedDay] = useState<number>(17);
 
   const activeSlot = SLOTS.find((s) => s.day === selectedDay) ?? SLOTS[1];
@@ -95,26 +98,35 @@ export const MiniUploadCalendar: React.FC = () => {
           }
 
           return (
-            <button
+            <motion.button
               key={day}
               type="button"
+              whileTap={prefersReducedMotion ? undefined : { scale: 0.92 }}
               aria-pressed={isSelected}
               aria-label={`${slot.weekday} ${day}: ${slot.title}`}
               onClick={() => setSelectedDay(day)}
               className={cn(
                 'relative flex h-8 cursor-pointer flex-col items-center justify-center rounded-lg border font-mono text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6]',
                 isSelected
-                  ? 'border-[#181719] bg-[#181719] text-white'
+                  ? 'border-[#181719] text-white'
                   : 'border-[#E5E0E8] bg-[#FBFAF8] text-[#171717] hover:border-[#181719]'
               )}
             >
-              {day}
+              {isSelected && (
+                <motion.span
+                  layoutId="mini-calendar-active-day"
+                  transition={SPRING_PILL}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-[7px] bg-[#181719]"
+                />
+              )}
+              <span className="relative z-10">{day}</span>
               <span
-                className="mt-0.5 h-1 w-1 rounded-full"
+                className="relative z-10 mt-0.5 h-1 w-1 rounded-full"
                 style={{ backgroundColor: isSelected ? '#91F5D3' : slot.dot }}
                 aria-hidden="true"
               />
-            </button>
+            </motion.button>
           );
         })}
       </div>
@@ -127,9 +139,12 @@ export const MiniUploadCalendar: React.FC = () => {
         {SLOTS.map((slot) => {
           const selected = slot.day === activeSlot.day;
           return (
-            <button
+            <motion.button
               key={slot.day}
               type="button"
+              whileHover={prefersReducedMotion ? undefined : { x: 2 }}
+              whileTap={prefersReducedMotion ? undefined : { scale: 0.99 }}
+              transition={{ duration: 0.16 }}
               onClick={() => setSelectedDay(slot.day)}
               style={{ backgroundColor: selected ? slot.chipBg : '#FFFFFF' }}
               className={cn(
@@ -159,7 +174,7 @@ export const MiniUploadCalendar: React.FC = () => {
                   </span>
                 </span>
               </span>
-            </button>
+            </motion.button>
           );
         })}
       </div>

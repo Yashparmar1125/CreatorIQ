@@ -1,5 +1,12 @@
-import React, { useEffect, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from 'framer-motion';
 import {
   ArrowRight,
   Calendar,
@@ -19,6 +26,7 @@ import {
   YouTubeLogo,
 } from '../brand/ConnectorIcons';
 import { EditorialThumbnail, type EditorialThumbKind } from './EditorialThumbnails';
+import { EASE_PAPER, SPRING_PILL } from './motionTokens';
 import { cn } from '../../lib/utils';
 
 type StageTab = 'copilot' | 'trends' | 'forecast';
@@ -186,6 +194,19 @@ const TABS: { key: StageTab; label: string }[] = [
  */
 export const HeroProductStage: React.FC = () => {
   const prefersReducedMotion = useReducedMotion();
+  const stageRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: stageRef,
+    offset: ['start 72%', 'start 16%'],
+  });
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 140,
+    damping: 24,
+    mass: 0.45,
+  });
+  const stageScale = useTransform(smoothScroll, [0, 1], [0.84, 1]);
+  const stageY = useTransform(smoothScroll, [0, 1], [54, 0]);
+  const stageRotateX = useTransform(smoothScroll, [0, 1], [15, 0]);
   const [activeTab, setActiveTab] = useState<StageTab>('copilot');
   const [scenarioIdx, setScenarioIdx] = useState(0);
   const [progress, setProgress] = useState(0);
@@ -214,7 +235,28 @@ export const HeroProductStage: React.FC = () => {
   const showExport = shown > scenario.steps.length + 1;
 
   return (
-    <div id="preview" className="mx-auto mt-14 w-full max-w-[1060px] scroll-mt-[96px] text-left sm:mt-16">
+    <div
+      ref={stageRef}
+      id="preview"
+      className="mx-auto mt-14 w-full max-w-[1060px] scroll-mt-[96px] text-left sm:mt-16"
+      style={prefersReducedMotion ? undefined : { perspective: 1300 }}
+    >
+      <motion.div
+        initial={prefersReducedMotion ? false : { opacity: 0, y: 28 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.65, delay: 0.28, ease: EASE_PAPER }}
+        style={
+          prefersReducedMotion
+            ? undefined
+            : {
+                scale: stageScale,
+                y: stageY,
+                rotateX: stageRotateX,
+                transformOrigin: 'center top',
+              }
+        }
+        className="will-change-transform"
+      >
       {/* Flush folder tabs sitting directly atop the ink-bordered canvas */}
       <div
         role="tablist"
@@ -238,6 +280,14 @@ export const HeroProductStage: React.FC = () => {
               )}
             >
               {tab.label}
+              {selected && (
+                <motion.span
+                  layoutId="hero-stage-active-tab-accent"
+                  transition={SPRING_PILL}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-3 top-[-1.5px] h-[3px] rounded-full bg-[#FF98C1]"
+                />
+              )}
             </button>
           );
         })}
@@ -249,9 +299,17 @@ export const HeroProductStage: React.FC = () => {
 
       {/* Main tactile ink-bordered window */}
       <div className="relative z-10 overflow-hidden rounded-2xl rounded-tl-none border-[1.5px] border-[#181719] bg-white shadow-[8px_8px_0_#D9CEF5]">
+        <AnimatePresence mode="wait">
         {/* ---------------- TAB 1: ASK & PLAN ---------------- */}
         {activeTab === 'copilot' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12">
+          <motion.div
+            key="tab-copilot"
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: 0.22, ease: EASE_PAPER }}
+            className="grid grid-cols-1 lg:grid-cols-12"
+          >
             <div className="border-b border-[#ECE6F0] bg-[#FBFAF8] p-5 sm:p-6 lg:col-span-5 lg:border-b-0 lg:border-r">
               <p className="text-[15px] font-bold text-[#171717]">
                 What do you want to plan, <span className="text-[#4A2E8F]">Asha</span>?
@@ -388,7 +446,7 @@ export const HeroProductStage: React.FC = () => {
                 >
                   <p className="text-[13px] leading-relaxed text-[#3F3A45]">{scenario.reply}</p>
 
-                  <div className="grid grid-cols-1 gap-3.5 rounded-2xl border-[1.5px] border-[#181719] bg-white p-3 sm:grid-cols-12 sm:p-3.5">
+                  <div className="group grid grid-cols-1 gap-3.5 rounded-2xl border-[1.5px] border-[#181719] bg-white p-3 sm:grid-cols-12 sm:p-3.5">
                     <div className="relative aspect-video overflow-hidden rounded-xl border border-[#181719]/20 sm:col-span-5">
                       <EditorialThumbnail kind={scenario.video.thumb} className="h-full w-full" />
                       <span className="absolute bottom-1.5 right-1.5 rounded bg-[#181719]/85 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
@@ -477,12 +535,19 @@ export const HeroProductStage: React.FC = () => {
                 </motion.div>
               )}
             </div>
-          </div>
+          </motion.div>
         )}
 
         {/* ---------------- TAB 2: BROWSE TRENDS ---------------- */}
         {activeTab === 'trends' && (
-          <div className="p-5 sm:p-7">
+          <motion.div
+            key="tab-trends"
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: 0.22, ease: EASE_PAPER }}
+            className="p-5 sm:p-7"
+          >
             <div className="flex flex-wrap items-baseline justify-between gap-2 pb-5">
               <div>
                 <h3 className="text-lg font-bold text-[#171717]">Your ranked feed this week</h3>
@@ -496,10 +561,14 @@ export const HeroProductStage: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              {FEED_CARDS.map((card) => (
-                <div
+              {FEED_CARDS.map((card, idx) => (
+                <motion.div
                   key={card.title}
-                  className="flex flex-col overflow-hidden rounded-2xl border-[1.5px] border-[#181719] bg-white shadow-[4px_4px_0_#F1ECFF]"
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, delay: idx * 0.06, ease: EASE_PAPER }}
+                  whileHover={prefersReducedMotion ? undefined : { y: -3 }}
+                  className="group flex flex-col overflow-hidden rounded-2xl border-[1.5px] border-[#181719] bg-white shadow-[4px_4px_0_#F1ECFF]"
                 >
                   <div className="relative aspect-video overflow-hidden border-b border-[#181719]/15">
                     <EditorialThumbnail kind={card.thumb} className="h-full w-full" />
@@ -533,22 +602,32 @@ export const HeroProductStage: React.FC = () => {
                         <span className="font-mono font-bold text-[#167A59]">{card.reach}</span>
                       </div>
                       <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#EFEBF2]">
-                        <div
-                          className="h-full rounded-full bg-[#91F5D3] border-r border-[#167A59]/30"
-                          style={{ width: `${card.barPct}%` }}
+                        <motion.div
+                          initial={prefersReducedMotion ? false : { scaleX: 0 }}
+                          animate={{ scaleX: 1 }}
+                          transition={{ duration: 0.55, delay: 0.14 + idx * 0.08, ease: EASE_PAPER }}
+                          style={{ width: `${card.barPct}%`, transformOrigin: 'left center' }}
+                          className="h-full rounded-full border-r border-[#167A59]/30 bg-[#91F5D3]"
                         />
                       </div>
                     </div>
                   </div>
-                </div>
+                </motion.div>
               ))}
             </div>
-          </div>
+          </motion.div>
         )}
 
         {/* ---------------- TAB 3: CHECK THE CURVE ---------------- */}
         {activeTab === 'forecast' && (
-          <div className="grid grid-cols-1 gap-6 p-5 sm:p-7 lg:grid-cols-12">
+          <motion.div
+            key="tab-forecast"
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: 0.22, ease: EASE_PAPER }}
+            className="grid grid-cols-1 gap-6 p-5 sm:p-7 lg:grid-cols-12"
+          >
             <div className="lg:col-span-8">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
@@ -571,19 +650,81 @@ export const HeroProductStage: React.FC = () => {
                   role="img"
                   aria-label="Sample demand chart separating measured history in lavender from a 90-day projected range in pink"
                 >
+                  <defs>
+                    <clipPath id="hero-forecast-clip">
+                      <motion.rect
+                        x="336"
+                        y="0"
+                        height="200"
+                        initial={prefersReducedMotion ? false : { width: 0 }}
+                        animate={{ width: 264 }}
+                        transition={{ duration: 0.52, delay: 0.4, ease: EASE_PAPER }}
+                      />
+                    </clipPath>
+                  </defs>
                   {[30, 70, 110, 150].map((y) => (
                     <line key={y} x1="32" x2="584" y1={y} y2={y} stroke="#E8E2EC" strokeDasharray={y === 150 ? undefined : '4 4'} />
                   ))}
-                  <path d="M 32 132 L 96 124 L 160 118 L 224 106 L 288 94 L 340 82 L 340 150 L 32 150 Z" fill="#F1ECFF" />
-                  <path d="M 32 132 L 96 124 L 160 118 L 224 106 L 288 94 L 340 82" fill="none" stroke="#7C5CD6" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                  <path d="M 340 82 C 415 58, 495 36, 584 26 L 584 96 C 495 96, 415 92, 340 82 Z" fill="#FFE4EE" />
-                  <path d="M 340 82 C 415 72, 495 62, 584 58" fill="none" stroke="#E0548A" strokeWidth="3" strokeDasharray="7 5" strokeLinecap="round" />
+                  <motion.path
+                    d="M 32 132 L 96 124 L 160 118 L 224 106 L 288 94 L 340 82 L 340 150 L 32 150 Z"
+                    fill="#F1ECFF"
+                    initial={prefersReducedMotion ? false : { opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.4, delay: 0.15 }}
+                  />
+                  <motion.path
+                    d="M 32 132 L 96 124 L 160 118 L 224 106 L 288 94 L 340 82"
+                    fill="none"
+                    stroke="#7C5CD6"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    initial={prefersReducedMotion ? false : { pathLength: 0 }}
+                    animate={{ pathLength: 1 }}
+                    transition={{ duration: 0.6, ease: EASE_PAPER }}
+                  />
+                  <motion.path
+                    d="M 340 82 C 415 58, 495 36, 584 26 L 584 96 C 495 96, 415 92, 340 82 Z"
+                    fill="#FFE4EE"
+                    initial={prefersReducedMotion ? false : { opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.35, delay: 0.38 }}
+                  />
+                  <path
+                    d="M 340 82 C 415 72, 495 62, 584 58"
+                    fill="none"
+                    stroke="#E0548A"
+                    strokeWidth="3"
+                    strokeDasharray="7 5"
+                    strokeLinecap="round"
+                    clipPath="url(#hero-forecast-clip)"
+                  />
                   <line x1="340" y1="18" x2="340" y2="150" stroke="#181719" strokeOpacity="0.35" strokeDasharray="3 3" />
                   <text x="340" y="170" textAnchor="middle" fill="#171717" fontSize="11" fontWeight="700">Today</text>
                   <text x="32" y="170" fill="#625D68" fontSize="11">Measured (last 30d)</text>
                   <text x="584" y="170" textAnchor="end" fill="#B33768" fontSize="11">90-day estimate &amp; range</text>
-                  <circle cx="340" cy="82" r="4.5" fill="#7C5CD6" stroke="#FFFFFF" strokeWidth="1.5" />
-                  <circle cx="584" cy="58" r="4.5" fill="#E0548A" stroke="#FFFFFF" strokeWidth="1.5" />
+                  <motion.circle
+                    cx="340"
+                    cy="82"
+                    r="4.5"
+                    fill="#7C5CD6"
+                    stroke="#FFFFFF"
+                    strokeWidth="1.5"
+                    initial={prefersReducedMotion ? false : { scale: 0 }}
+                    animate={{ scale: 1 }}
+                    transition={{ duration: 0.25, delay: 0.5 }}
+                  />
+                  <motion.circle
+                    cx="584"
+                    cy="58"
+                    r="4.5"
+                    fill="#E0548A"
+                    stroke="#FFFFFF"
+                    strokeWidth="1.5"
+                    initial={prefersReducedMotion ? false : { scale: 0 }}
+                    animate={{ scale: 1 }}
+                    transition={{ duration: 0.25, delay: 0.85 }}
+                  />
                 </svg>
               </div>
             </div>
@@ -593,7 +734,7 @@ export const HeroProductStage: React.FC = () => {
                 <p className="text-xs font-bold text-[#171717]">Proof uploads behind the signal</p>
                 <div className="mt-2.5 space-y-2.5">
                   {FEED_CARDS.slice(0, 2).map((vid) => (
-                    <div key={vid.title} className="flex items-center gap-3 rounded-xl border border-[#E5E0E8] bg-[#FBFAF8] p-2">
+                    <div key={vid.title} className="group flex items-center gap-3 rounded-xl border border-[#E5E0E8] bg-[#FBFAF8] p-2 transition-colors hover:border-[#C9BCF0]">
                       <div className="h-12 w-20 shrink-0 overflow-hidden rounded-lg border border-[#181719]/20">
                         <EditorialThumbnail kind={vid.thumb} className="h-full w-full" />
                       </div>
@@ -617,9 +758,11 @@ export const HeroProductStage: React.FC = () => {
                 </div>
               </div>
             </div>
-          </div>
+          </motion.div>
         )}
+        </AnimatePresence>
       </div>
+      </motion.div>
     </div>
   );
 };

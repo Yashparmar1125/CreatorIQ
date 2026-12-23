@@ -57,19 +57,23 @@ export const EditorialThumbnail: React.FC<{
         <circle cx="90" cy="39" r="3" fill="#D9CEF5" stroke="#181719" strokeWidth="1.2" />
         <circle cx="102" cy="39" r="3" fill="#91F5D3" stroke="#181719" strokeWidth="1.2" />
 
-        {/* Rising budget bars */}
-        <rect x="84" y="108" width="20" height="28" rx="4" fill="#F1ECFF" stroke="#181719" strokeWidth="1.5" />
-        <rect x="114" y="92" width="20" height="44" rx="4" fill="#91F5D3" stroke="#181719" strokeWidth="1.5" />
-        <rect x="144" y="98" width="20" height="38" rx="4" fill="#F1ECFF" stroke="#181719" strokeWidth="1.5" />
-        <rect x="174" y="76" width="20" height="60" rx="4" fill="#91F5D3" stroke="#181719" strokeWidth="1.5" />
-        <rect x="204" y="64" width="20" height="72" rx="4" fill="#FF98C1" stroke="#181719" strokeWidth="1.5" />
+        {/* Rising budget bars (gentle hover lift on cards) */}
+        <g className="transition-transform duration-300 ease-out [transform-origin:150px_136px] group-hover:scale-y-[1.08] motion-reduce:transition-none">
+          <rect x="84" y="108" width="20" height="28" rx="4" fill="#F1ECFF" stroke="#181719" strokeWidth="1.5" />
+          <rect x="114" y="92" width="20" height="44" rx="4" fill="#91F5D3" stroke="#181719" strokeWidth="1.5" />
+          <rect x="144" y="98" width="20" height="38" rx="4" fill="#F1ECFF" stroke="#181719" strokeWidth="1.5" />
+          <rect x="174" y="76" width="20" height="60" rx="4" fill="#91F5D3" stroke="#181719" strokeWidth="1.5" />
+          <rect x="204" y="64" width="20" height="72" rx="4" fill="#FF98C1" stroke="#181719" strokeWidth="1.5" />
+        </g>
         <line x1="78" y1="136" x2="230" y2="136" stroke="#181719" strokeWidth="1.5" strokeLinecap="round" />
 
         {/* Highlighter pen */}
-        <g transform="translate(248 64) rotate(24)">
-          <rect x="0" y="0" width="16" height="58" rx="4" fill="#FF98C1" stroke="#181719" strokeWidth="1.8" />
-          <rect x="0" y="42" width="16" height="16" rx="2" fill="#FFFFFF" stroke="#181719" strokeWidth="1.8" />
-          <polygon points="4,58 12,58 10,66 6,66" fill="#FF98C1" stroke="#181719" strokeWidth="1.4" />
+        <g className="transition-transform duration-300 ease-out group-hover:-translate-y-1 group-hover:translate-x-0.5 motion-reduce:transition-none">
+          <g transform="translate(248 64) rotate(24)">
+            <rect x="0" y="0" width="16" height="58" rx="4" fill="#FF98C1" stroke="#181719" strokeWidth="1.8" />
+            <rect x="0" y="42" width="16" height="16" rx="2" fill="#FFFFFF" stroke="#181719" strokeWidth="1.8" />
+            <polygon points="4,58 12,58 10,66 6,66" fill="#FF98C1" stroke="#181719" strokeWidth="1.4" />
+          </g>
         </g>
 
         {/* Small coffee cup */}
@@ -131,8 +135,10 @@ export const EditorialThumbnail: React.FC<{
 
         {/* Potted plant */}
         <polygon points="248,128 274,128 270,104 252,104" fill="#FFFFFF" stroke="#181719" strokeWidth="1.8" />
-        <path d="M 261 104 C 254 88, 240 88, 242 74 C 256 76, 260 90, 261 104 Z" fill="#91F5D3" stroke="#181719" strokeWidth="1.6" />
-        <path d="M 261 104 C 266 84, 282 82, 280 68 C 266 72, 262 86, 261 104 Z" fill="#167A59" fillOpacity="0.65" stroke="#181719" strokeWidth="1.6" />
+        <g className="transition-transform duration-500 ease-out [transform-origin:261px_104px] group-hover:rotate-3 motion-reduce:transition-none">
+          <path d="M 261 104 C 254 88, 240 88, 242 74 C 256 76, 260 90, 261 104 Z" fill="#91F5D3" stroke="#181719" strokeWidth="1.6" />
+          <path d="M 261 104 C 266 84, 282 82, 280 68 C 266 72, 262 86, 261 104 Z" fill="#167A59" fillOpacity="0.65" stroke="#181719" strokeWidth="1.6" />
+        </g>
       </svg>
     );
   }
@@ -158,8 +164,10 @@ export const EditorialThumbnail: React.FC<{
 
         {/* Video preview box */}
         <rect x="44" y="58" width="104" height="44" rx="6" fill="#F1ECFF" stroke="#181719" strokeWidth="1.6" />
-        <circle cx="96" cy="80" r="12" fill="#FFFFFF" stroke="#181719" strokeWidth="1.6" />
-        <polygon points="93,74 103,80 93,86" fill="#FF98C1" stroke="#181719" strokeWidth="1.2" strokeLinejoin="round" />
+        <g className="transition-transform duration-200 ease-out [transform-origin:96px_80px] group-hover:scale-110 motion-reduce:transition-none">
+          <circle cx="96" cy="80" r="12" fill="#FFFFFF" stroke="#181719" strokeWidth="1.6" />
+          <polygon points="93,74 103,80 93,86" fill="#FF98C1" stroke="#181719" strokeWidth="1.2" strokeLinejoin="round" />
+        </g>
 
         {/* Side audio meter bars */}
         <rect x="160" y="64" width="10" height="38" rx="3" fill="#91F5D3" stroke="#181719" strokeWidth="1.4" />
@@ -174,9 +182,11 @@ export const EditorialThumbnail: React.FC<{
         <rect x="44" y="130" width="84" height="10" rx="3" fill="#FF98C1" fillOpacity="0.6" stroke="#181719" strokeWidth="1.3" />
         <rect x="132" y="130" width="90" height="10" rx="3" fill="#F1ECFF" stroke="#181719" strokeWidth="1.3" />
 
-        {/* Playhead line */}
-        <line x1="128" y1="108" x2="128" y2="146" stroke="#181719" strokeWidth="2" />
-        <polygon points="122,108 134,108 128,116" fill="#FF98C1" stroke="#181719" strokeWidth="1.4" />
+        {/* Playhead line scrubs smoothly on hover */}
+        <g className="transition-transform duration-500 ease-out group-hover:translate-x-[34px] motion-reduce:transition-none">
+          <line x1="128" y1="108" x2="128" y2="146" stroke="#181719" strokeWidth="2" />
+          <polygon points="122,108 134,108 128,116" fill="#FF98C1" stroke="#181719" strokeWidth="1.4" />
+        </g>
 
         {/* Compact camera illustration overlapping right edge */}
         <g transform="translate(222 86) rotate(6)">
@@ -236,9 +246,11 @@ export const EditorialThumbnail: React.FC<{
       <rect x="112" y="84" width="56" height="34" rx="5" fill="#F1ECFF" stroke="#181719" strokeWidth="1.4" />
       <rect x="178" y="84" width="56" height="34" rx="5" fill="#FF98C1" fillOpacity="0.45" stroke="#181719" strokeWidth="1.4" />
 
-      {/* Mint check stamp */}
-      <circle cx="248" cy="40" r="18" fill="#91F5D3" stroke="#181719" strokeWidth="2" />
-      <path d="M 240 40 L 246 46 L 257 34" stroke="#181719" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      {/* Mint check stamp pops gently on hover */}
+      <g className="transition-transform duration-300 ease-out [transform-origin:248px_40px] group-hover:scale-110 group-hover:rotate-6 motion-reduce:transition-none">
+        <circle cx="248" cy="40" r="18" fill="#91F5D3" stroke="#181719" strokeWidth="2" />
+        <path d="M 240 40 L 246 46 L 257 34" stroke="#181719" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
 
       {/* Foreground folder pocket lip */}
       <rect x="48" y="106" width="224" height="46" rx="8" fill="#C9BCF0" stroke="#181719" strokeWidth="2" />

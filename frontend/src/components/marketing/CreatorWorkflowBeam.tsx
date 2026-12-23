@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Activity, TrendingUp } from 'lucide-react';
 import logo from '../../assets/logo.png';
 import {
@@ -285,11 +285,17 @@ export const CreatorWorkflowBeam: React.FC = () => {
           })}
         </div>
 
-        {/* Center CreatorIQ Hub */}
+        {/* Center CreatorIQ Hub (pulses gently when switching nodes) */}
         <div className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2">
-          <div className="flex h-[74px] w-[74px] flex-col items-center justify-center rounded-2xl border-[1.5px] border-[#181719] bg-white shadow-[5px_5px_0_#D9CEF5]">
+          <motion.div
+            key={selectedId}
+            initial={prefersReducedMotion ? false : { scale: 0.94 }}
+            animate={{ scale: [0.94, 1.05, 1] }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            className="flex h-[74px] w-[74px] flex-col items-center justify-center rounded-2xl border-[1.5px] border-[#181719] bg-white shadow-[5px_5px_0_#D9CEF5]"
+          >
             <img src={logo} alt="CreatorIQ hub" className="h-9 w-9 object-contain" />
-          </div>
+          </motion.div>
           <span className="mt-2 block text-center text-[11px] font-bold text-[#171717]">
             CreatorIQ
           </span>
@@ -337,17 +343,28 @@ export const CreatorWorkflowBeam: React.FC = () => {
 
       {/* Interactive live description bar */}
       <div
-        className="mt-3 flex items-center gap-2.5 rounded-xl border border-[#ECE6F0] bg-[#FBFAF8] px-3.5 py-2.5 text-xs"
+        className="mt-3 min-h-[42px] overflow-hidden rounded-xl border border-[#ECE6F0] bg-[#FBFAF8] px-3.5 py-2.5 text-xs"
         aria-live="polite"
       >
-        <span
-          className="h-2.5 w-2.5 shrink-0 rounded-full border border-[#181719]/40"
-          style={{ backgroundColor: activeNode.color }}
-          aria-hidden="true"
-        />
-        <span className="text-[#3F3A45]">
-          <strong className="text-[#171717]">{activeNode.label}:</strong> {activeNode.note}
-        </span>
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeNode.id}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 5 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -5 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
+            className="flex items-center gap-2.5"
+          >
+            <span
+              className="h-2.5 w-2.5 shrink-0 rounded-full border border-[#181719]/40"
+              style={{ backgroundColor: activeNode.color }}
+              aria-hidden="true"
+            />
+            <span className="text-[#3F3A45]">
+              <strong className="text-[#171717]">{activeNode.label}:</strong> {activeNode.note}
+            </span>
+          </motion.div>
+        </AnimatePresence>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from 'framer-motion';
 import { ArrowRight, Menu, X } from 'lucide-react';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { BrandLogo } from '../brand/BrandLogo';
@@ -32,6 +32,14 @@ const FOOTER_LEGAL_LINKS = [
 export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
   const { isAuthenticated } = useAuthStore();
   const { pathname, hash } = useLocation();
+  const prefersReducedMotion = useReducedMotion();
+  const [scrolled, setScrolled] = useState(false);
+  const { scrollYProgress } = useScroll();
+  const progressScale = useSpring(scrollYProgress, {
+    stiffness: 240,
+    damping: 32,
+    restDelta: 0.001,
+  });
   const [openMenuPath, setOpenMenuPath] = useState<string | null>(null);
   const mobileMenuOpen = openMenuPath === pathname;
   const setMobileMenuOpen = (next: boolean | ((prev: boolean) => boolean)) => {
@@ -54,6 +62,13 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
   }, [pathname, hash]);
 
   useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 18);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
     if (!mobileMenuOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -73,7 +88,14 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
         Skip to main content
       </a>
 
-      <header className="sticky top-0 z-50 border-b border-[#EFEAF3] bg-[#FBFAF8]/90 backdrop-blur-md">
+      <header
+        className={cn(
+          'sticky top-0 z-50 border-b backdrop-blur-md transition-[background-color,border-color,box-shadow] duration-200',
+          scrolled
+            ? 'border-[#DFD8E8] bg-white/95 shadow-[0_6px_20px_rgba(23,23,23,0.05)]'
+            : 'border-[#EFEAF3] bg-[#FBFAF8]/90'
+        )}
+      >
         <div className="mx-auto flex h-[76px] w-full max-w-[1180px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-8">
           <BrandLogo
             to="/"
@@ -217,6 +239,15 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* Subtle GPU-only scroll progress hairline */}
+        {!prefersReducedMotion && (
+          <motion.div
+            aria-hidden="true"
+            style={{ scaleX: progressScale, transformOrigin: 'left center' }}
+            className="pointer-events-none absolute inset-x-0 bottom-[-1px] h-[2px] bg-gradient-to-r from-[#C9BCF0] via-[#FF98C1] to-[#91F5D3] will-change-transform"
+          />
+        )}
       </header>
 
       <main id="main-content">{children}</main>
