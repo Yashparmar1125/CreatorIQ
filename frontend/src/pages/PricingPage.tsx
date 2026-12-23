@@ -1,24 +1,37 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight,
   Building2,
   Check,
+  ChevronDown,
   Crown,
-  HelpCircle,
   Mail,
-  RefreshCw,
   Zap,
 } from 'lucide-react';
-import { PublicLayout } from '../components/organisms/PublicLayout';
-import { MarketingHero, MarketingSection, MarketingCta } from '../components/marketing/MarketingSections';
 import type { LucideIcon } from 'lucide-react';
+import { PublicLayout } from '../components/organisms/PublicLayout';
+import {
+  SubpageCtaCard,
+  SubpageHero,
+} from '../components/marketing/SubpageChrome';
+import { PRIMARY_INK_BTN, SECONDARY_INK_BTN } from '../components/marketing/subpageStyles';
+import { MiniUploadCalendar } from '../components/marketing/MiniUploadCalendar';
+import {
+  Reveal,
+  ScrollSettleCard,
+  TextMaskReveal,
+} from '../components/marketing/motionPrimitives';
+import { useIsDesktop } from '../components/marketing/useIsDesktop';
+import { EASE_PAPER } from '../components/marketing/motionTokens';
+import { cn } from '../lib/utils';
 
-const plans: {
+const PLANS: {
   name: string;
   price: string;
   period: string;
+  accent: string;
   description: string;
   features: string[];
   cta: string;
@@ -31,6 +44,7 @@ const plans: {
     name: 'Free',
     price: '$0',
     period: 'forever',
+    accent: '#D9CEF5',
     description: 'For new creators exploring trends and building a content rhythm.',
     features: [
       '1 free trend feed on onboarding',
@@ -48,6 +62,7 @@ const plans: {
     name: 'Pro',
     price: '$49',
     period: '/month',
+    accent: '#FF98C1',
     description: 'For creators publishing consistently and scaling with data-backed decisions.',
     features: [
       'Everything in Free',
@@ -65,6 +80,7 @@ const plans: {
     name: 'Agency',
     price: 'Custom',
     period: '',
+    accent: '#91F5D3',
     description: 'For teams managing multiple creator channels and client workflows.',
     features: [
       '100+ feed refreshes per month',
@@ -81,7 +97,7 @@ const plans: {
   },
 ];
 
-const faqs = [
+const FAQS = [
   {
     q: 'What counts as a feed refresh?',
     a: 'Each time you refresh the feed to generate a new Top 5 snapshot, it uses one credit. Viewing your latest feed and browsing history is free.',
@@ -100,7 +116,7 @@ const faqs = [
   },
 ];
 
-const comparison = [
+const COMPARISON = [
   { feature: 'Trend feed (Top 5)', free: true, pro: true, agency: true },
   { feature: 'Monthly refreshes', free: '2', pro: '20', agency: '100+' },
   { feature: 'Feed history', free: true, pro: true, agency: true },
@@ -110,237 +126,332 @@ const comparison = [
   { feature: 'Multi-channel', free: false, pro: false, agency: true },
 ];
 
-const highlights = [
-  { icon: RefreshCw, title: 'Cancel anytime', desc: 'No lock-in contracts on monthly plans.' },
-  { icon: Crown, title: 'First feed free', desc: 'Personalized Top 5 on onboarding completion.' },
-  { icon: HelpCircle, title: 'Human support', desc: 'Email us directly — we read every message.' },
-];
-
 function FeatureCell({ value }: { value: boolean | string }) {
   if (value === true) {
-    return <Check size={16} className="mx-auto text-[#167A59]" aria-label="Included" />;
+    return (
+      <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#EBFDF6] text-[#167A59]">
+        <Check size={14} aria-label="Included" />
+      </span>
+    );
   }
   if (value === false) {
     return (
-      <span className="text-[#B0A9B6]" aria-label="Not included">
+      <span className="text-[#9B94A5]" aria-label="Not included">
         —
       </span>
     );
   }
-  return <span className="text-[13px] text-[#3F3A45]">{value}</span>;
+  return <span className="text-[13px] font-semibold text-[#3F3A45]">{value}</span>;
 }
 
 export const PricingPage: React.FC = () => {
+  const prefersReducedMotion = useReducedMotion();
+  const isDesktop = useIsDesktop();
+  const [openFaq, setOpenFaq] = useState<number>(0);
+
   return (
     <PublicLayout>
-      <MarketingHero
-        badge="Simple pricing"
-        title="Plans that grow with your channel"
+      <SubpageHero
+        titleId="pricing-hero-title"
+        titleBefore="Plans that grow with"
+        highlight="your channel"
+        highlightColor="mint"
         description="Start free with a personalized trend feed. Upgrade when you need more refreshes, strategy and channel context."
+        trustItems={[
+          'Cancel anytime — no lock-in',
+          'First Top 5 feed free on onboarding',
+          'Direct human support via email',
+        ]}
       />
 
-      <MarketingSection>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
-          {highlights.map((h, i) => {
-            const Icon = h.icon;
-            return (
-              <motion.div
-                key={h.title}
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-40px' }}
-                transition={{ duration: 0.45, delay: i * 0.1, ease: [0.22, 1, 0.36, 1] }}
-                whileHover={{ y: -3, transition: { duration: 0.2 } }}
-                className="flex items-start gap-3 rounded-2xl border border-[#E5E0E8] bg-white p-5 shadow-[0_1px_2px_rgba(23,23,23,0.03)] hover:shadow-[0_8px_20px_rgba(74,46,143,0.06)] hover:border-[#D5CBE5] transition-shadow cursor-default"
-              >
-                <span className="grid place-items-center w-10 h-10 rounded-xl bg-[#F1ECFF] text-[#4A2E8F] shrink-0">
-                  <Icon size={17} aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="text-sm font-semibold text-[#171717]">{h.title}</p>
-                  <p className="mt-1 text-[13px] leading-relaxed text-[#77717F]">{h.desc}</p>
-                </div>
-              </motion.div>
-            );
-          })}
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {plans.map((plan, i) => {
-            const Icon = plan.icon;
-            return (
-              <motion.article
-                key={plan.name}
-                initial={{ opacity: 0, y: 24 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-40px' }}
-                transition={{ duration: 0.5, delay: i * 0.12, ease: [0.22, 1, 0.36, 1] }}
-                whileHover={{ y: -6, transition: { duration: 0.25 } }}
-                className={`relative flex flex-col p-7 border rounded-[18px] bg-white transition-shadow ${
-                  plan.popular
-                    ? 'border-[#C9B8EE] shadow-[0_14px_34px_rgba(74,46,143,0.12)] hover:shadow-[0_22px_44px_rgba(74,46,143,0.18)]'
-                    : 'border-[#E5E0E8] shadow-[0_1px_2px_rgba(23,23,23,0.03)] hover:shadow-[0_12px_28px_rgba(23,23,23,0.07)] hover:border-[#D5CBE5]'
-                }`}
-              >
-                {plan.popular && (
-                  <span className="absolute -top-3 left-6 px-3 py-1 rounded-full bg-[#FF98C1] text-[#171717] text-[11px] font-bold tracking-wide uppercase shadow-sm">
-                    Most popular
-                  </span>
-                )}
-
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`grid place-items-center w-[42px] h-[42px] rounded-xl ${
-                      plan.popular ? 'bg-[#FFE3EE] text-[#A32458]' : 'bg-[#F1ECFF] text-[#4A2E8F]'
-                    }`}
-                  >
-                    <Icon size={19} aria-hidden="true" />
-                  </span>
-                  <h2 className="m-0 font-sora text-[17px] font-bold text-[#171717]">{plan.name}</h2>
-                </div>
-
-                <div className="flex items-baseline gap-1.5 mt-5">
-                  <strong className="font-sora text-4xl font-bold tracking-tight text-[#171717]">{plan.price}</strong>
-                  {plan.period && <span className="text-[13px] font-semibold text-[#77717F]">{plan.period}</span>}
-                </div>
-                <p className="mt-3 text-sm leading-relaxed text-[#625D68]">{plan.description}</p>
-
-                <ul className="my-6 pt-5 border-t border-[#EFEAF2] list-none grid gap-2.5 flex-1">
-                  {plan.features.map((feature) => (
-                    <li key={feature} className="flex items-start gap-2.5 text-sm leading-normal text-[#3F3A45]">
-                      <Check size={15} aria-hidden="true" className="shrink-0 mt-0.5 text-[#167A59]" />
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
-
-                {plan.external ? (
-                  <a
-                    href={plan.href}
-                    className={`w-full h-11 px-4 text-xs font-bold shadow-none ${
-                      plan.popular ? 'pink-button' : 'outline-button'
-                    }`}
-                  >
-                    <Mail size={15} aria-hidden="true" />
-                    {plan.cta}
-                  </a>
-                ) : (
-                  <Link
-                    to={plan.href}
-                    className={`w-full h-11 px-4 text-xs font-bold shadow-none ${
-                      plan.popular ? 'pink-button' : 'outline-button'
-                    }`}
-                  >
-                    {plan.cta}
-                  </Link>
-                )}
-              </motion.article>
-            );
-          })}
-        </div>
-
-        <motion.p
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.5, delay: 0.3 }}
-          className="mt-6 p-3.5 sm:px-4 border border-[#E5E0E8] rounded-xl bg-white text-[13px] leading-relaxed text-[#625D68]"
-        >
-          Analytics and the content planner are still in development. Current workspaces include
-          trend discovery, trend detail, strategy briefs and channel overview.
-        </motion.p>
-      </MarketingSection>
-
-      <MarketingSection
-        title="Compare plans"
-        description="See what is included at each tier."
-        className="border-t border-[#EFEAF2] bg-white"
+      {/* Plan Cards — Outward Card Deal matching LandingPage Radar */}
+      <section
+        className="overflow-x-clip bg-[#FBFAF8] py-20 lg:py-24"
+        aria-label="Subscription plans"
       >
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-40px' }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className="overflow-x-auto rounded-2xl border border-[#E5E0E8] bg-white shadow-sm"
-        >
-          <table className="w-full min-w-[560px] border-collapse text-left text-sm">
-            <thead>
-              <tr>
-                <th scope="col" className="bg-[#FAF8FC] px-5 py-3.5 border-b border-[#F0EDF3] text-xs font-bold tracking-wider uppercase text-[#625D68]">Feature</th>
-                <th scope="col" className="bg-[#FAF8FC] px-5 py-3.5 border-b border-[#F0EDF3] text-xs font-bold tracking-wider uppercase text-[#625D68] text-center">Free</th>
-                <th scope="col" className="bg-[#FAF8FC] px-5 py-3.5 border-b border-[#F0EDF3] text-xs font-bold tracking-wider uppercase text-[#4A2E8F] text-center">
-                  Pro
-                </th>
-                <th scope="col" className="bg-[#FAF8FC] px-5 py-3.5 border-b border-[#F0EDF3] text-xs font-bold tracking-wider uppercase text-[#625D68] text-center">Agency</th>
-              </tr>
-            </thead>
-            <tbody>
-              {comparison.map((row) => (
-                <tr key={row.feature} className="last:[&>td]:border-b-0 hover:bg-[#FDFBFF] transition-colors">
-                  <td className="px-5 py-3.5 border-b border-[#F0EDF3] text-[#3F3A45] font-medium text-left">{row.feature}</td>
-                  <td className="px-5 py-3.5 border-b border-[#F0EDF3] text-center text-[#171717]">
-                    <FeatureCell value={row.free} />
-                  </td>
-                  <td className="px-5 py-3.5 border-b border-[#F0EDF3] text-center text-[#171717] bg-[#FAF7FF]">
-                    <FeatureCell value={row.pro} />
-                  </td>
-                  <td className="px-5 py-3.5 border-b border-[#F0EDF3] text-center text-[#171717]">
-                    <FeatureCell value={row.agency} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </motion.div>
-      </MarketingSection>
+        <div className="mx-auto w-full max-w-[1180px] px-5 sm:px-8">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            {PLANS.map((plan, idx) => {
+              const Icon = plan.icon;
+              const fromX = isDesktop ? (idx === 0 ? 96 : idx === 2 ? -96 : 0) : 0;
+              const fromRotate = isDesktop ? (idx === 0 ? -5.5 : idx === 2 ? 5.5 : 0) : 0;
+              const fromY = idx === 1 ? 82 : 58;
 
-      <MarketingSection title="Frequently asked questions">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {faqs.map((faq, i) => (
-            <motion.article
-              key={faq.q}
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-30px' }}
-              transition={{ duration: 0.45, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] }}
-              whileHover={{ y: -3, transition: { duration: 0.2 } }}
-              className="p-6 border border-[#E5E0E8] rounded-[18px] bg-white shadow-[0_1px_2px_rgba(23,23,23,0.03)] hover:shadow-[0_8px_20px_rgba(74,46,143,0.06)] hover:border-[#D5CBE5] transition-all"
+              return (
+                <ScrollSettleCard
+                  key={plan.name}
+                  fromX={fromX}
+                  fromY={fromY}
+                  fromRotate={fromRotate}
+                  fromScale={idx === 1 ? 0.84 : 0.78}
+                  fromOpacity={0.18}
+                  offset={['start 100%', 'start 50%']}
+                  className={cn('h-full', plan.popular && 'relative z-10')}
+                >
+                  <article
+                    style={{
+                      boxShadow: plan.popular
+                        ? `8px 8px 0 ${plan.accent}`
+                        : `5px 5px 0 ${plan.accent}`,
+                    }}
+                    className={cn(
+                      'relative flex h-full flex-col rounded-2xl border-[1.5px] border-[#181719] bg-white p-7 transition-transform duration-200 hover:-translate-y-1',
+                      plan.popular && 'md:-mt-2 md:mb-2'
+                    )}
+                  >
+                    {plan.popular && (
+                      <span className="absolute -top-3.5 left-6 rounded-full border-[1.5px] border-[#181719] bg-[#FF98C1] px-3 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#171717]">
+                        Most popular
+                      </span>
+                    )}
+
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={cn(
+                          'grid h-11 w-11 place-items-center rounded-xl border-[1.5px] border-[#181719]',
+                          plan.popular
+                            ? 'bg-[#FFE4EE] text-[#A32458]'
+                            : 'bg-[#F1ECFF] text-[#4A2E8F]'
+                        )}
+                      >
+                        <Icon size={19} aria-hidden="true" />
+                      </span>
+                      <h2 className="text-lg font-bold text-[#171717]">{plan.name}</h2>
+                    </div>
+
+                    <div className="mt-5 flex items-baseline gap-1.5">
+                      <strong className="font-cal-sans text-4xl font-bold tracking-tight text-[#171717]">
+                        {plan.price}
+                      </strong>
+                      {plan.period && (
+                        <span className="text-[13px] font-semibold text-[#625D68]">
+                          {plan.period}
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="mt-3 text-sm leading-relaxed text-[#575161]">
+                      {plan.description}
+                    </p>
+
+                    <ul className="my-6 flex-1 space-y-2.5 border-t border-[#EFEAF3] pt-5">
+                      {plan.features.map((feature) => (
+                        <li
+                          key={feature}
+                          className="flex items-start gap-2.5 text-sm leading-normal text-[#3F3A45]"
+                        >
+                          <Check
+                            size={15}
+                            aria-hidden="true"
+                            className="mt-0.5 shrink-0 text-[#167A59]"
+                          />
+                          <span>{feature}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    {plan.external ? (
+                      <a
+                        href={plan.href}
+                        className={cn(
+                          'w-full',
+                          plan.popular ? PRIMARY_INK_BTN : SECONDARY_INK_BTN
+                        )}
+                      >
+                        <Mail size={15} aria-hidden="true" />
+                        {plan.cta}
+                      </a>
+                    ) : (
+                      <Link
+                        to={plan.href}
+                        className={cn(
+                          'w-full',
+                          plan.popular ? PRIMARY_INK_BTN : SECONDARY_INK_BTN
+                        )}
+                      >
+                        {plan.cta}
+                        {plan.popular && <ArrowRight size={15} aria-hidden="true" />}
+                      </Link>
+                    )}
+                  </article>
+                </ScrollSettleCard>
+              );
+            })}
+          </div>
+
+          <Reveal delay={0.1} className="mt-8">
+            <p className="rounded-xl border-[1.5px] border-[#E5E0E8] bg-white px-4 py-3 text-[13px] leading-relaxed text-[#575161]">
+              Analytics and the content planner are still in development. Current workspaces include
+              trend discovery, trend detail, strategy briefs and channel overview.
+            </p>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* Compare Plans — Lavender Band */}
+      <section
+        className="overflow-x-clip border-y border-[#E2D8F2] bg-[#F1ECFF] py-20 lg:py-24"
+        aria-labelledby="compare-heading"
+      >
+        <div className="mx-auto w-full max-w-[1180px] px-5 sm:px-8">
+          <div className="mb-10 max-w-xl">
+            <h2
+              id="compare-heading"
+              className="text-balance font-cal-sans text-3xl font-bold tracking-tight text-[#171717] sm:text-4xl lg:text-[42px] lg:leading-[1.12]"
             >
-              <div className="flex items-start gap-3">
-                <HelpCircle
-                  size={17}
-                  className="mt-0.5 shrink-0 text-[#7C5CD6]"
-                  aria-hidden="true"
-                />
-                <div>
-                  <h3 className="mb-2 text-[15px] font-bold text-[#171717]">{faq.q}</h3>
-                  <p className="text-sm leading-relaxed text-[#625D68]">{faq.a}</p>
-                </div>
-              </div>
-            </motion.article>
-          ))}
-        </div>
-        <p className="mt-8 text-center text-sm text-[#625D68]">
-          Questions?{' '}
-          <a
-            href="mailto:yashparmar11y@gmail.com"
-            className="inline-flex items-center gap-1.5 font-semibold text-[#4A2E8F] hover:underline"
-          >
-            <Mail size={14} aria-hidden="true" />
-            Email support
-          </a>
-        </p>
-      </MarketingSection>
+              <TextMaskReveal>Compare plans</TextMaskReveal>
+            </h2>
+            <p className="mt-3 text-base text-[#575161]">See what is included at each tier.</p>
+          </div>
 
-      <MarketingCta
-        title="Start with a free trend feed"
-        description="No credit card required. Connect YouTube and get your Top 5 on day one."
+          <ScrollSettleCard fromY={48} fromScale={0.92} fromOpacity={0.28}>
+            <div className="overflow-x-auto rounded-2xl border-[1.5px] border-[#181719] bg-white shadow-[7px_7px_0_#D9CEF5]">
+              <table className="w-full min-w-[560px] border-collapse text-left text-sm">
+                <thead>
+                  <tr>
+                    <th
+                      scope="col"
+                      className="border-b-[1.5px] border-[#181719] bg-[#FBFAF8] px-5 py-4 text-xs font-bold uppercase tracking-wider text-[#575161]"
+                    >
+                      Feature
+                    </th>
+                    <th
+                      scope="col"
+                      className="border-b-[1.5px] border-[#181719] bg-[#FBFAF8] px-5 py-4 text-center text-xs font-bold uppercase tracking-wider text-[#575161]"
+                    >
+                      Free
+                    </th>
+                    <th
+                      scope="col"
+                      className="border-b-[1.5px] border-[#181719] bg-[#FFE4EE] px-5 py-4 text-center text-xs font-bold uppercase tracking-wider text-[#171717]"
+                    >
+                      Pro
+                    </th>
+                    <th
+                      scope="col"
+                      className="border-b-[1.5px] border-[#181719] bg-[#FBFAF8] px-5 py-4 text-center text-xs font-bold uppercase tracking-wider text-[#575161]"
+                    >
+                      Agency
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {COMPARISON.map((row) => (
+                    <tr
+                      key={row.feature}
+                      className="transition-colors hover:bg-[#FBFAF8] last:[&>td]:border-b-0"
+                    >
+                      <td className="border-b border-[#EFEAF3] px-5 py-3.5 font-semibold text-[#171717]">
+                        {row.feature}
+                      </td>
+                      <td className="border-b border-[#EFEAF3] px-5 py-3.5 text-center">
+                        <FeatureCell value={row.free} />
+                      </td>
+                      <td className="border-b border-[#EFEAF3] bg-[#FFF8FB] px-5 py-3.5 text-center">
+                        <FeatureCell value={row.pro} />
+                      </td>
+                      <td className="border-b border-[#EFEAF3] px-5 py-3.5 text-center">
+                        <FeatureCell value={row.agency} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </ScrollSettleCard>
+        </div>
+      </section>
+
+      {/* Interactive FAQ Accordion */}
+      <section
+        className="overflow-x-clip bg-[#FBFAF8] py-20 lg:py-24"
+        aria-labelledby="faq-heading"
       >
-        <Link to="/signup" className="pink-button">
-          Create free account
-          <ArrowRight size={17} aria-hidden="true" />
-        </Link>
-      </MarketingCta>
+        <div className="mx-auto w-full max-w-[820px] px-5 sm:px-8">
+          <div className="mb-10 text-center">
+            <h2
+              id="faq-heading"
+              className="text-balance font-cal-sans text-3xl font-bold tracking-tight text-[#171717] sm:text-4xl lg:text-[42px] lg:leading-[1.12]"
+            >
+              <TextMaskReveal>Frequently asked questions</TextMaskReveal>
+            </h2>
+          </div>
+
+          <div className="space-y-3">
+            {FAQS.map((faq, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div
+                  key={faq.q}
+                  className={cn(
+                    'overflow-hidden rounded-2xl border-[1.5px] border-[#181719] bg-white transition-shadow duration-150',
+                    isOpen ? 'shadow-[5px_5px_0_#91F5D3]' : 'shadow-[3px_3px_0_#F1ECFF]'
+                  )}
+                >
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenFaq((prev) => (prev === idx ? -1 : idx))}
+                    className="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left text-[15px] font-bold text-[#171717] transition-colors hover:bg-[#FBFAF8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#7C5CD6] sm:px-6"
+                  >
+                    <span>{faq.q}</span>
+                    <ChevronDown
+                      size={18}
+                      aria-hidden="true"
+                      className={cn(
+                        'shrink-0 text-[#4A2E8F] transition-transform duration-200 motion-reduce:transition-none',
+                        isOpen && 'rotate-180'
+                      )}
+                    />
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        key="faq-body"
+                        initial={prefersReducedMotion ? false : { opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={prefersReducedMotion ? undefined : { opacity: 0, height: 0 }}
+                        transition={{ duration: 0.26, ease: EASE_PAPER }}
+                        className="overflow-hidden"
+                      >
+                        <p className="border-t border-[#EFEAF3] px-5 py-4 text-sm leading-relaxed text-[#575161] sm:px-6">
+                          {faq.a}
+                        </p>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
+
+          <p className="mt-8 text-center text-sm text-[#575161]">
+            Questions?{' '}
+            <a
+              href="mailto:yashparmar11y@gmail.com"
+              className="inline-flex items-center gap-1.5 font-bold text-[#4A2E8F] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6] rounded"
+            >
+              <Mail size={14} aria-hidden="true" />
+              Email support
+            </a>
+          </p>
+        </div>
+      </section>
+
+      <SubpageCtaCard
+        titleId="pricing-cta-title"
+        titleBefore="Start with a"
+        highlight="free trend feed"
+        description="No credit card required. Connect YouTube and get your Top 5 on day one."
+        actions={
+          <Link to="/signup" className={PRIMARY_INK_BTN}>
+            Create free account
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        }
+        visual={<MiniUploadCalendar />}
+      />
     </PublicLayout>
   );
 };

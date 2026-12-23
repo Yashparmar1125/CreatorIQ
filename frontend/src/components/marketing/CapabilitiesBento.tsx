@@ -96,7 +96,7 @@ export const CapabilitiesBento: React.FC = () => {
   const activeCount = Object.values(prefs).filter(Boolean).length;
 
   return (
-    <section className="overflow-x-clip bg-[#FBFAF8] py-20 lg:py-24" aria-labelledby="bento-heading">
+    <section id="signals" className="scroll-mt-[76px] overflow-x-clip bg-[#FBFAF8] py-20 lg:py-24" aria-labelledby="bento-heading">
       <div className="mx-auto w-full max-w-[1180px] px-5 sm:px-8">
         <div className="max-w-2xl">
           <h2

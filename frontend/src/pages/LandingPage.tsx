@@ -371,7 +371,7 @@ export const LandingPage: React.FC = () => {
       <CapabilitiesBento />
 
       {/* ---------------- Trends Radar (Editorial SVG Illustrations) ---------------- */}
-      <section className="overflow-x-clip border-t border-[#EFEAF3] bg-white py-20 lg:py-24" aria-labelledby="radar-title">
+      <section id="radar" className="scroll-mt-[76px] overflow-x-clip border-t border-[#EFEAF3] bg-white py-20 lg:py-24" aria-labelledby="radar-title">
         <div className="mx-auto w-full max-w-[1180px] px-5 sm:px-8">
           <div className="mb-12 flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>

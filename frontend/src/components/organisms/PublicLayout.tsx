@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from 
 import { ArrowRight, Menu, X } from 'lucide-react';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { BrandLogo } from '../brand/BrandLogo';
+import { ModernFooter } from '../marketing/ModernFooter';
 import { cn } from '../../lib/utils';
 
 interface PublicLayoutProps {
@@ -13,20 +14,7 @@ interface PublicLayoutProps {
 const NAV_LINKS = [
   { label: 'Product', to: '/product' },
   { label: 'Methodology', to: '/insights' },
-  { label: 'Model metrics', to: '/model-performance' },
   { label: 'Pricing', to: '/pricing' },
-];
-
-const FOOTER_PRODUCT_LINKS = [
-  { label: 'Platform overview', to: '/product' },
-  { label: 'How signals work', to: '/insights' },
-  { label: 'Model performance', to: '/model-performance' },
-  { label: 'Pricing', to: '/pricing' },
-];
-
-const FOOTER_LEGAL_LINKS = [
-  { label: 'Privacy policy', to: '/privacy' },
-  { label: 'Terms of service', to: '/terms' },
 ];
 
 export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
@@ -252,88 +240,7 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
 
       <main id="main-content">{children}</main>
 
-      <footer className="border-t border-[#EFEAF3] bg-white">
-        <div className="mx-auto grid w-full max-w-[1180px] grid-cols-1 gap-10 px-5 py-14 sm:px-8 md:grid-cols-12">
-          <div className="md:col-span-5">
-            <BrandLogo to="/" size="sm" />
-            <p className="mt-3 max-w-sm text-sm leading-relaxed text-[#625D68]">
-              Evidence-backed trend discovery and strategy briefs built around how YouTube creators
-              actually decide what to film next.
-            </p>
-            <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#D9CEF5] bg-[#F6F3FF] px-3 py-1 text-xs font-semibold text-[#4A2E8F]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#167A59]" aria-hidden="true" />
-              Measured signals separated from model forecasts
-            </div>
-          </div>
-
-          <div className="md:col-span-3">
-            <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#6B6573]">
-              Product
-            </h3>
-            <ul className="mt-3 flex flex-col gap-1 text-sm text-[#625D68]">
-              {FOOTER_PRODUCT_LINKS.map((link) => (
-                <li key={link.to}>
-                  <Link
-                    to={link.to}
-                    className="inline-flex py-1.5 transition-colors hover:text-[#171717] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6] rounded"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="md:col-span-2">
-            <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#6B6573]">
-              Account
-            </h3>
-            <ul className="mt-3 flex flex-col gap-1 text-sm text-[#625D68]">
-              <li>
-                <Link
-                  to={isAuthenticated ? '/app/dashboard' : '/login'}
-                  className="inline-flex py-1.5 transition-colors hover:text-[#171717] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6] rounded"
-                >
-                  {isAuthenticated ? 'Dashboard' : 'Sign in'}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to={isAuthenticated ? '/app/trends' : '/signup'}
-                  className="inline-flex py-1.5 font-semibold text-[#171717] transition-colors hover:text-[#4A2E8F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6] rounded"
-                >
-                  {isAuthenticated ? 'Trend feed' : 'Create account'}
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div className="md:col-span-2">
-            <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#6B6573]">
-              Legal
-            </h3>
-            <ul className="mt-3 flex flex-col gap-1 text-sm text-[#625D68]">
-              {FOOTER_LEGAL_LINKS.map((link) => (
-                <li key={link.to}>
-                  <Link
-                    to={link.to}
-                    className="inline-flex py-1.5 transition-colors hover:text-[#171717] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6] rounded"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-
-        <div className="border-t border-[#EFEAF3]">
-          <div className="mx-auto flex w-full max-w-[1180px] flex-col items-start justify-between gap-3 px-5 py-6 text-xs text-[#6B6573] sm:flex-row sm:items-center sm:px-8">
-            <span>© 2026 CreatorIQ. All rights reserved.</span>
-            <span>Forecasts are statistical projections, not guaranteed views.</span>
-          </div>
-        </div>
-      </footer>
+      <ModernFooter />
     </div>
   );
 };
