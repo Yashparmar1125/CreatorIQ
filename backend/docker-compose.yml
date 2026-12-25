@@ -121,10 +121,33 @@ services:
     container_name: ciq-trend
     ports:
       - "8003:8003"
+    environment:
+      <<: *common-env
+      ENABLE_EMBEDDED_SCHEDULER: "false"
+      ENABLE_ARQ_WORKER: "true"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      ml:
+        condition: service_started
+
+  trend-worker:
+    <<: *service-defaults
+    build: ./services/trend
+    container_name: ciq-trend-worker
+    command: ["arq", "app.worker.WorkerSettings"]
+    environment:
+      <<: *common-env
+      ENABLE_EMBEDDED_SCHEDULER: "false"
+      ENABLE_ARQ_WORKER: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      qdrant:
         condition: service_healthy
       ml:
         condition: service_started

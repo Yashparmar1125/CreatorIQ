@@ -835,7 +835,10 @@ class TrendService:
                 except Exception:
                     pass
 
-        # Call ML Service LightGBM endpoint
+        # Call ML Service forecast endpoint (propagating X-Request-Id)
+        from app.core.observability import get_request_id
+
+        req_id = get_request_id()
         try:
             async with httpx.AsyncClient(timeout=30.0) as client:
                 r = await client.post(
@@ -850,54 +853,39 @@ class TrendService:
                         "history": history,
                         "periods": 90,
                     },
-                    headers={"X-Internal-Service-Token": settings.internal_service_token},
+                    headers={
+                        "X-Internal-Service-Token": settings.internal_service_token,
+                        "X-Request-Id": req_id,
+                    },
                 )
                 r.raise_for_status()
                 payload = r.json()
                 forecast_data = payload.get("data", {})
-        except Exception:
-            from datetime import date, timedelta
+        except Exception as exc:
+            # Honest degradation: NEVER fabricate a 90-day forecast curve when ML service is down
+            from datetime import date
+
             today = date.today()
-            test_prob = round(min(0.95, max(0.15, score / 100.0)), 4)
-            trajectory = [
-                {
-                    "ds": (today + timedelta(days=i)).strftime("%Y-%m-%d"),
-                    "yhat": round(min(100.0, max(5.0, score + (i * 0.06))), 2),
-                    "yhat_lower": round(max(0.0, score - 5.0), 2),
-                    "yhat_upper": round(min(100.0, score + 8.0), 2),
-                    "test_prob": test_prob,
-                }
-                for i in range(1, 91)
-            ]
-            w1 = trajectory[6]
-            m1 = trajectory[29]
-            m3 = trajectory[-1]
             forecast_data = {
                 "topic": topic,
                 "origin_date": today.strftime("%Y-%m-%d"),
                 "current_score": score,
-                "test_prob": test_prob,
-                "viral_probability_pct": round(test_prob * 100.0, 1),
-                "viral_classification": "viral_breakout" if test_prob >= 0.65 else "growing_candidate",
-                "horizons": {
-                    "1_week": {"target_date": w1["ds"], "forecast_score": w1["yhat"], "lower_bound": w1["yhat_lower"], "upper_bound": w1["yhat_upper"], "direction": "relatively stable", "change_pct": 0.5, "test_prob": test_prob},
-                    "1_month": {"target_date": m1["ds"], "forecast_score": m1["yhat"], "lower_bound": m1["yhat_lower"], "upper_bound": m1["yhat_upper"], "direction": "moderate increase", "change_pct": 2.1, "test_prob": test_prob},
-                    "3_months": {"target_date": m3["ds"], "forecast_score": m3["yhat"], "lower_bound": m3["yhat_lower"], "upper_bound": m3["yhat_upper"], "direction": "moderate increase", "change_pct": 3.8, "test_prob": test_prob},
-                },
-                "trajectory": trajectory,
+                "forecast_status": "unavailable",
+                "forecast_note": "Forecast engine is temporarily unreachable; showing measured snapshot only.",
+                "data_source": "ml_service_unavailable",
+                "observations_count": len(history),
+                "horizons": {},
+                "trajectory": [],
                 "metrics": {
-                    "avg_velocity": 0.06,
+                    "avg_velocity": 0.0,
                     "avg_acceleration": 0.0,
-                    "uncertainty": "moderate",
-                    "test_prob": test_prob,
-                    "n_estimators": 300,
-                    "learning_rate": 0.04,
-                    "feature_count": 85,
+                    "uncertainty": "unavailable",
+                    "error": str(exc)[:180],
                 },
-                "model_used": "LightGBM_Fallback",
+                "model_used": "ForecastServiceUnavailable",
             }
 
-        return {"data": forecast_data, "meta": {"request_id": "trend-engine"}}
+        return {"data": forecast_data, "meta": {"request_id": req_id}}
 
     # ─────────────────────────────────────────────────────────────────────────
     # Save / Unsave  (live trends auto-upserted before saving)

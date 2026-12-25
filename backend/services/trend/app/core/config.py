@@ -17,9 +17,12 @@ class Settings(BaseSettings):
     auth_service_url: str = "http://auth:8001"
 
 
-    # Qdrant Vector Database
+    # Qdrant Vector Database & Multilingual Embeddings
     qdrant_url: str = "http://qdrant:6333"
     enable_vector_search: bool = True
+    embedding_model: str = "intfloat/multilingual-e5-small"
+    embedding_dim: int = 384
+    supported_languages: str = "en,hi,es,pt,fr,de,ja,ko,ta,te,mr,bn,id"
 
     # Max niches to query in parallel per request (controls SerpApi credit usage)
     max_trend_niches: int = 2
@@ -65,8 +68,10 @@ class Settings(BaseSettings):
     youtube_api_retry_backoff: float = 1.0
     backfill_days: int = 30
 
-    # Background collector interval (hours)
+    # Background collector & ARQ worker decoupling
     collector_interval_hours: int = 6
+    enable_embedded_scheduler: bool = False
+    enable_arq_worker: bool = True
 
     # OpenRouter — AI enrichment for feed cards (https://openrouter.ai)
     openrouter_api_keys: str = ""

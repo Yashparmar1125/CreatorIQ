@@ -23,12 +23,14 @@ from app.services.quality_filters import passes_feed_quality, passes_ingest_qual
 from app.services.scoring import (
     GEO_RELEVANCE_THRESHOLD,
     NICHE_FIT_THRESHOLD,
+    build_creator_dna_vector,
     classify_creator_tier,
     detect_momentum_outliers,
     format_fit_score,
     geo_weighted_relevance,
     niche_fit_score,
     opportunity_score,
+    semantic_niche_fit_score,
 )
 
 logger = logging.getLogger(__name__)
@@ -101,6 +103,7 @@ class FeedService:
                     defaults["niches"] = ctx.get("niches") or defaults["niches"]
                     defaults["content_formats"] = ctx.get("content_formats") or defaults["content_formats"]
                     defaults["tone"] = ctx.get("tone") or defaults["tone"]
+                    defaults["top_outliers"] = ctx.get("top_outliers") or []
                     geo = ctx.get("geo") or {}
                     defaults["geo_source"] = geo.get("source") or defaults["geo_source"]
                     defaults["audience_geo_weights"] = geo.get("audience_weights") or {}
@@ -123,6 +126,7 @@ class FeedService:
                         defaults["thumbnail_url"] = primary.get("thumbnail_url")
         except Exception:
             logger.exception("Failed to fetch creator context for %s", user_id)
+        defaults["creator_dna_vector"] = build_creator_dna_vector(defaults)
         return defaults
 
     def _score_concept(
@@ -152,11 +156,12 @@ class FeedService:
         for n in user_niches:
             keywords.extend(NICHE_KEYWORDS.get(n.lower(), [n.lower()]))
 
-        nfit = niche_fit_score(
+        nfit, sem_sim = semantic_niche_fit_score(
             user_niches=user_niches,
             concept_niches=concept.niche_tags or [],
             title=title,
             keywords=keywords,
+            creator_dna_vector=ctx.get("creator_dna_vector"),
         )
         niche_threshold = NICHE_FIT_THRESHOLD if strict else _RELAXED_NICHE_FIT_THRESHOLD
         if nfit < niche_threshold:
@@ -174,12 +179,14 @@ class FeedService:
             return None
 
         raw = float(concept.raw_momentum)
+        comp_cov = float((ctx.get("competitor_coverage_map") or {}).get(str(concept.id), 0.0))
         fmt_fit = format_fit_score(user_format=ctx.get("content_format", "both"), supported=["long_form", "shorts"])
         opp = opportunity_score(
             raw_momentum=raw,
             niche_fit=nfit,
             geo_relevance=grelevance,
             format_fit=fmt_fit,
+            competitor_coverage=comp_cov,
         )
 
         vol = int(concept.search_volume_est or 0)
@@ -217,6 +224,8 @@ class FeedService:
             "opportunity_score": round(opp, 2),
             "tvs_score": round(opp, 2),
             "niche_fit_score": round(nfit, 3),
+            "semantic_dna_similarity": round(sem_sim, 3),
+            "competitor_coverage_score": round(comp_cov, 2),
             "geo_relevance": round(grelevance, 3),
             "raw_momentum": round(raw, 2),
             "velocity": velocity,

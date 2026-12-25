@@ -17,7 +17,6 @@ import {
   SubpageHero,
 } from '../components/marketing/SubpageChrome';
 import { PRIMARY_INK_BTN, SECONDARY_INK_BTN } from '../components/marketing/subpageStyles';
-import { MiniUploadCalendar } from '../components/marketing/MiniUploadCalendar';
 import {
   Reveal,
   ScrollSettleCard,
@@ -31,7 +30,6 @@ const PLANS: {
   name: string;
   price: string;
   period: string;
-  accent: string;
   description: string;
   features: string[];
   cta: string;
@@ -44,7 +42,6 @@ const PLANS: {
     name: 'Free',
     price: '$0',
     period: 'forever',
-    accent: '#D9CEF5',
     description: 'For new creators exploring trends and building a content rhythm.',
     features: [
       '1 free trend feed on onboarding',
@@ -62,8 +59,7 @@ const PLANS: {
     name: 'Pro',
     price: '$49',
     period: '/month',
-    accent: '#FF98C1',
-    description: 'For creators publishing consistently and scaling with data-backed decisions.',
+    description: 'For creators publishing consistently with data-backed decisions.',
     features: [
       'Everything in Free',
       '20 feed refreshes per month',
@@ -80,7 +76,6 @@ const PLANS: {
     name: 'Agency',
     price: 'Custom',
     period: '',
-    accent: '#91F5D3',
     description: 'For teams managing multiple creator channels and client workflows.',
     features: [
       '100+ feed refreshes per month',
@@ -100,7 +95,7 @@ const PLANS: {
 const FAQS = [
   {
     q: 'What counts as a feed refresh?',
-    a: 'Each time you refresh the feed to generate a new Top 5 snapshot, it uses one credit. Viewing your latest feed and browsing history is free.',
+    a: 'Generating a new Top 5 snapshot uses one credit. Viewing your latest feed and browsing past snapshots is free.',
   },
   {
     q: 'Do I get a feed when I sign up?',
@@ -108,7 +103,7 @@ const FAQS = [
   },
   {
     q: 'Can I cancel anytime?',
-    a: 'Yes. Cancel from your account settings. You keep access until the end of your billing period.',
+    a: 'Yes. Cancel from your account settings and keep access until the end of your billing period.',
   },
   {
     q: 'Is there a trial for Pro?',
@@ -121,8 +116,8 @@ const COMPARISON = [
   { feature: 'Monthly refreshes', free: '2', pro: '20', agency: '100+' },
   { feature: 'Feed history', free: true, pro: true, agency: true },
   { feature: 'Strategy briefs', free: 'Limited', pro: 'Unlimited', agency: 'Unlimited' },
-  { feature: 'Analytics', free: 'Planned', pro: 'Planned', agency: 'Planned' },
-  { feature: 'Planner', free: false, pro: 'Planned', agency: 'Planned' },
+  { feature: 'Channel analytics', free: 'In development', pro: 'In development', agency: 'In development' },
+  { feature: 'Content planner', free: false, pro: 'In development', agency: 'In development' },
   { feature: 'Multi-channel', free: false, pro: false, agency: true },
 ];
 
@@ -147,6 +142,7 @@ function FeatureCell({ value }: { value: boolean | string }) {
 export const PricingPage: React.FC = () => {
   const prefersReducedMotion = useReducedMotion();
   const isDesktop = useIsDesktop();
+  const [compareOpen, setCompareOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState<number>(0);
 
   return (
@@ -156,7 +152,7 @@ export const PricingPage: React.FC = () => {
         titleBefore="Plans that grow with"
         highlight="your channel"
         highlightColor="mint"
-        description="Start free with a personalized trend feed. Upgrade when you need more refreshes, strategy and channel context."
+        description="Start free with a personalized trend feed. Upgrade only when you need more refreshes and strategy briefs."
         trustItems={[
           'Cancel anytime — no lock-in',
           'First Top 5 feed free on onboarding',
@@ -164,39 +160,35 @@ export const PricingPage: React.FC = () => {
         ]}
       />
 
-      {/* Plan Cards — Outward Card Deal matching LandingPage Radar */}
+      {/* Plan Cards — Only Pro carries the bold ink outline + offset shadow */}
       <section
-        className="overflow-x-clip bg-[#FBFAF8] py-20 lg:py-24"
+        className="overflow-x-clip bg-white py-20 lg:py-24"
         aria-label="Subscription plans"
       >
         <div className="mx-auto w-full max-w-[1180px] px-5 sm:px-8">
           <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
             {PLANS.map((plan, idx) => {
               const Icon = plan.icon;
-              const fromX = isDesktop ? (idx === 0 ? 96 : idx === 2 ? -96 : 0) : 0;
-              const fromRotate = isDesktop ? (idx === 0 ? -5.5 : idx === 2 ? 5.5 : 0) : 0;
-              const fromY = idx === 1 ? 82 : 58;
+              const fromX = isDesktop ? (idx === 0 ? 28 : idx === 2 ? -28 : 0) : 0;
+              const fromRotate = isDesktop ? (idx === 0 ? -1.8 : idx === 2 ? 1.8 : 0) : 0;
 
               return (
                 <ScrollSettleCard
                   key={plan.name}
                   fromX={fromX}
-                  fromY={fromY}
+                  fromY={idx === 1 ? 42 : 30}
                   fromRotate={fromRotate}
-                  fromScale={idx === 1 ? 0.84 : 0.78}
-                  fromOpacity={0.18}
-                  offset={['start 100%', 'start 50%']}
+                  fromScale={0.93}
+                  fromOpacity={0.45}
+                  offset={['start 100%', 'start 58%']}
                   className={cn('h-full', plan.popular && 'relative z-10')}
                 >
                   <article
-                    style={{
-                      boxShadow: plan.popular
-                        ? `8px 8px 0 ${plan.accent}`
-                        : `5px 5px 0 ${plan.accent}`,
-                    }}
                     className={cn(
-                      'relative flex h-full flex-col rounded-2xl border-[1.5px] border-[#181719] bg-white p-7 transition-transform duration-200 hover:-translate-y-1',
-                      plan.popular && 'md:-mt-2 md:mb-2'
+                      'relative flex h-full flex-col rounded-2xl bg-white p-7 transition-transform duration-200 hover:-translate-y-1',
+                      plan.popular
+                        ? 'border-[1.5px] border-[#181719] shadow-[7px_7px_0_#FF98C1] md:-mt-2 md:mb-2'
+                        : 'border border-[#E5E0E8] shadow-[0_2px_10px_rgba(23,23,23,0.03)]'
                     )}
                   >
                     {plan.popular && (
@@ -208,13 +200,13 @@ export const PricingPage: React.FC = () => {
                     <div className="flex items-center gap-3">
                       <span
                         className={cn(
-                          'grid h-11 w-11 place-items-center rounded-xl border-[1.5px] border-[#181719]',
+                          'grid h-10 w-10 place-items-center rounded-xl',
                           plan.popular
                             ? 'bg-[#FFE4EE] text-[#A32458]'
                             : 'bg-[#F1ECFF] text-[#4A2E8F]'
                         )}
                       >
-                        <Icon size={19} aria-hidden="true" />
+                        <Icon size={18} aria-hidden="true" />
                       </span>
                       <h2 className="text-lg font-bold text-[#171717]">{plan.name}</h2>
                     </div>
@@ -251,13 +243,7 @@ export const PricingPage: React.FC = () => {
                     </ul>
 
                     {plan.external ? (
-                      <a
-                        href={plan.href}
-                        className={cn(
-                          'w-full',
-                          plan.popular ? PRIMARY_INK_BTN : SECONDARY_INK_BTN
-                        )}
-                      >
+                      <a href={plan.href} className={cn('w-full', SECONDARY_INK_BTN)}>
                         <Mail size={15} aria-hidden="true" />
                         {plan.cta}
                       </a>
@@ -279,101 +265,107 @@ export const PricingPage: React.FC = () => {
             })}
           </div>
 
-          <Reveal delay={0.1} className="mt-8">
-            <p className="rounded-xl border-[1.5px] border-[#E5E0E8] bg-white px-4 py-3 text-[13px] leading-relaxed text-[#575161]">
-              Analytics and the content planner are still in development. Current workspaces include
-              trend discovery, trend detail, strategy briefs and channel overview.
+          <Reveal delay={0.08} className="mt-8 flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#E5E0E8] bg-[#FBFAF8] px-5 py-4 sm:flex-row sm:items-center">
+            <p className="text-[13px] leading-relaxed text-[#575161]">
+              Analytics and the content planner are still in development. Live workspaces include
+              trend discovery, trend detail, strategy briefs, and channel overview.
             </p>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* Compare Plans — Lavender Band */}
-      <section
-        className="overflow-x-clip border-y border-[#E2D8F2] bg-[#F1ECFF] py-20 lg:py-24"
-        aria-labelledby="compare-heading"
-      >
-        <div className="mx-auto w-full max-w-[1180px] px-5 sm:px-8">
-          <div className="mb-10 max-w-xl">
-            <h2
-              id="compare-heading"
-              className="text-balance font-cal-sans text-3xl font-bold tracking-tight text-[#171717] sm:text-4xl lg:text-[42px] lg:leading-[1.12]"
+            <button
+              type="button"
+              aria-expanded={compareOpen}
+              onClick={() => setCompareOpen((o) => !o)}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#D8D1DF] bg-white px-4 py-2 text-xs font-bold text-[#171717] transition-colors hover:border-[#181719] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6]"
             >
-              <TextMaskReveal>Compare plans</TextMaskReveal>
-            </h2>
-            <p className="mt-3 text-base text-[#575161]">See what is included at each tier.</p>
-          </div>
+              {compareOpen ? 'Hide comparison' : 'Compare all features'}
+              <ChevronDown
+                size={14}
+                aria-hidden="true"
+                className={cn(
+                  'transition-transform duration-200 motion-reduce:transition-none',
+                  compareOpen && 'rotate-180'
+                )}
+              />
+            </button>
+          </Reveal>
 
-          <ScrollSettleCard fromY={48} fromScale={0.92} fromOpacity={0.28}>
-            <div className="overflow-x-auto rounded-2xl border-[1.5px] border-[#181719] bg-white shadow-[7px_7px_0_#D9CEF5]">
-              <table className="w-full min-w-[560px] border-collapse text-left text-sm">
-                <thead>
-                  <tr>
-                    <th
-                      scope="col"
-                      className="border-b-[1.5px] border-[#181719] bg-[#FBFAF8] px-5 py-4 text-xs font-bold uppercase tracking-wider text-[#575161]"
-                    >
-                      Feature
-                    </th>
-                    <th
-                      scope="col"
-                      className="border-b-[1.5px] border-[#181719] bg-[#FBFAF8] px-5 py-4 text-center text-xs font-bold uppercase tracking-wider text-[#575161]"
-                    >
-                      Free
-                    </th>
-                    <th
-                      scope="col"
-                      className="border-b-[1.5px] border-[#181719] bg-[#FFE4EE] px-5 py-4 text-center text-xs font-bold uppercase tracking-wider text-[#171717]"
-                    >
-                      Pro
-                    </th>
-                    <th
-                      scope="col"
-                      className="border-b-[1.5px] border-[#181719] bg-[#FBFAF8] px-5 py-4 text-center text-xs font-bold uppercase tracking-wider text-[#575161]"
-                    >
-                      Agency
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {COMPARISON.map((row) => (
-                    <tr
-                      key={row.feature}
-                      className="transition-colors hover:bg-[#FBFAF8] last:[&>td]:border-b-0"
-                    >
-                      <td className="border-b border-[#EFEAF3] px-5 py-3.5 font-semibold text-[#171717]">
-                        {row.feature}
-                      </td>
-                      <td className="border-b border-[#EFEAF3] px-5 py-3.5 text-center">
-                        <FeatureCell value={row.free} />
-                      </td>
-                      <td className="border-b border-[#EFEAF3] bg-[#FFF8FB] px-5 py-3.5 text-center">
-                        <FeatureCell value={row.pro} />
-                      </td>
-                      <td className="border-b border-[#EFEAF3] px-5 py-3.5 text-center">
-                        <FeatureCell value={row.agency} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </ScrollSettleCard>
+          <AnimatePresence initial={false}>
+            {compareOpen && (
+              <motion.div
+                key="compare-table"
+                initial={prefersReducedMotion ? false : { opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={prefersReducedMotion ? undefined : { opacity: 0, height: 0 }}
+                transition={{ duration: 0.28, ease: EASE_PAPER }}
+                className="overflow-hidden"
+              >
+                <div className="mt-5 overflow-x-auto rounded-2xl border border-[#E5E0E8] bg-white">
+                  <table className="w-full min-w-[540px] border-collapse text-left text-sm">
+                    <thead>
+                      <tr>
+                        <th
+                          scope="col"
+                          className="border-b border-[#EFEAF3] bg-[#FBFAF8] px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-[#575161]"
+                        >
+                          Feature
+                        </th>
+                        <th
+                          scope="col"
+                          className="border-b border-[#EFEAF3] bg-[#FBFAF8] px-5 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-[#575161]"
+                        >
+                          Free
+                        </th>
+                        <th
+                          scope="col"
+                          className="border-b border-[#EFEAF3] bg-[#FFE4EE] px-5 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-[#171717]"
+                        >
+                          Pro
+                        </th>
+                        <th
+                          scope="col"
+                          className="border-b border-[#EFEAF3] bg-[#FBFAF8] px-5 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-[#575161]"
+                        >
+                          Agency
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {COMPARISON.map((row) => (
+                        <tr key={row.feature} className="last:[&>td]:border-b-0">
+                          <td className="border-b border-[#EFEAF3] px-5 py-3 font-medium text-[#171717]">
+                            {row.feature}
+                          </td>
+                          <td className="border-b border-[#EFEAF3] px-5 py-3 text-center">
+                            <FeatureCell value={row.free} />
+                          </td>
+                          <td className="border-b border-[#EFEAF3] bg-[#FFF8FB] px-5 py-3 text-center">
+                            <FeatureCell value={row.pro} />
+                          </td>
+                          <td className="border-b border-[#EFEAF3] px-5 py-3 text-center">
+                            <FeatureCell value={row.agency} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </section>
 
-      {/* Interactive FAQ Accordion */}
+      {/* Calm FAQ Accordion */}
       <section
-        className="overflow-x-clip bg-[#FBFAF8] py-20 lg:py-24"
+        className="overflow-x-clip border-t border-[#E2D8F2] bg-[#F1ECFF] py-20 lg:py-24"
         aria-labelledby="faq-heading"
       >
-        <div className="mx-auto w-full max-w-[820px] px-5 sm:px-8">
+        <div className="mx-auto w-full max-w-[780px] px-5 sm:px-8">
           <div className="mb-10 text-center">
             <h2
               id="faq-heading"
-              className="text-balance font-cal-sans text-3xl font-bold tracking-tight text-[#171717] sm:text-4xl lg:text-[42px] lg:leading-[1.12]"
+              className="text-balance font-cal-sans text-3xl font-bold tracking-tight text-[#171717] sm:text-4xl"
             >
-              <TextMaskReveal>Frequently asked questions</TextMaskReveal>
+              <TextMaskReveal>Common questions</TextMaskReveal>
             </h2>
           </div>
 
@@ -384,8 +376,8 @@ export const PricingPage: React.FC = () => {
                 <div
                   key={faq.q}
                   className={cn(
-                    'overflow-hidden rounded-2xl border-[1.5px] border-[#181719] bg-white transition-shadow duration-150',
-                    isOpen ? 'shadow-[5px_5px_0_#91F5D3]' : 'shadow-[3px_3px_0_#F1ECFF]'
+                    'overflow-hidden rounded-2xl border bg-white transition-colors duration-150',
+                    isOpen ? 'border-[#181719]' : 'border-[#D8D1DF]'
                   )}
                 >
                   <button
@@ -412,7 +404,7 @@ export const PricingPage: React.FC = () => {
                         initial={prefersReducedMotion ? false : { opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: 'auto' }}
                         exit={prefersReducedMotion ? undefined : { opacity: 0, height: 0 }}
-                        transition={{ duration: 0.26, ease: EASE_PAPER }}
+                        transition={{ duration: 0.24, ease: EASE_PAPER }}
                         className="overflow-hidden"
                       >
                         <p className="border-t border-[#EFEAF3] px-5 py-4 text-sm leading-relaxed text-[#575161] sm:px-6">
@@ -427,10 +419,10 @@ export const PricingPage: React.FC = () => {
           </div>
 
           <p className="mt-8 text-center text-sm text-[#575161]">
-            Questions?{' '}
+            Still unsure?{' '}
             <a
               href="mailto:yashparmar11y@gmail.com"
-              className="inline-flex items-center gap-1.5 font-bold text-[#4A2E8F] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6] rounded"
+              className="inline-flex items-center gap-1.5 rounded font-bold text-[#4A2E8F] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6]"
             >
               <Mail size={14} aria-hidden="true" />
               Email support
@@ -443,14 +435,13 @@ export const PricingPage: React.FC = () => {
         titleId="pricing-cta-title"
         titleBefore="Start with a"
         highlight="free trend feed"
-        description="No credit card required. Connect YouTube and get your Top 5 on day one."
+        description="No credit card required. Set your channel profile and see your first Top 5 on day one."
         actions={
           <Link to="/signup" className={PRIMARY_INK_BTN}>
             Create free account
             <ArrowRight size={16} aria-hidden="true" />
           </Link>
         }
-        visual={<MiniUploadCalendar />}
       />
     </PublicLayout>
   );

@@ -18,5 +18,6 @@ const rawBase =
 export const API_BASE_URL: string = rawBase.replace(/\/+$/, '');
 
 export const SSE_CHAT_URL: string = `${API_BASE_URL}/strategy/chat/stream`;
+export const SSE_APPROVE_URL: string = `${API_BASE_URL}/strategy/chat/approve`;
 
 export const STREAM_TIMEOUT_MS = 180_000;

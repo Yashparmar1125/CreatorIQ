@@ -7,6 +7,11 @@ psycopg2-binary
 alembic
 greenlet
 httpx
+litellm>=1.55.0
+langgraph>=1.0.0
+mcp>=1.10.0
+langfuse>=2.50.0
+arq>=0.26.0
 apscheduler
 qdrant-client
 numpy
@@ -14,4 +19,5 @@ sentence-transformers>=2.2.0
 langdetect>=1.0.9
 redis>=5.0.0
 pyyaml>=6.0.1
-
+opentelemetry-api>=1.25.0
+youtube-transcript-api>=0.6.2

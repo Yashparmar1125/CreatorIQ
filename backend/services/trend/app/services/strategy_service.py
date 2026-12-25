@@ -130,6 +130,7 @@ class StrategyService:
         *,
         active_connectors: list[str] | None = None,
         trend_context: dict[str, Any] | None = None,
+        require_approval: bool = False,
     ):
         creator_ctx = await self._get_creator_context(user_id, db=db, current_session_id=session_id)
         if trend_context:
@@ -141,6 +142,26 @@ class StrategyService:
             prompt=prompt,
             creator_context=creator_ctx,
             active_connectors=active_connectors,
+            require_approval=require_approval,
+        )
+
+    async def approve_action_stream(
+        self,
+        db: AsyncSession,
+        user_id: uuid.UUID,
+        session_id: uuid.UUID,
+        *,
+        approved: bool,
+        edited_arguments: dict[str, Any] | None = None,
+        note: str | None = None,
+    ):
+        return self.copilot.resume_approval_stream(
+            db,
+            user_id=user_id,
+            session_id=session_id,
+            approved=approved,
+            edited_arguments=edited_arguments,
+            note=note,
         )
 
     async def list_sessions(self, db: AsyncSession, user_id: uuid.UUID) -> list[dict[str, Any]]:

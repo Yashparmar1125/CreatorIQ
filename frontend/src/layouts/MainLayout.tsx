@@ -19,6 +19,7 @@ import {
   ArrowRight,
   MessageSquare,
   Trash2,
+  ClipboardCheck,
 } from 'lucide-react';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useStrategyStore } from '../stores/useStrategyStore';
@@ -28,6 +29,7 @@ const navItems = [
   { name: 'Overview', icon: LayoutGrid, href: '/app/dashboard' },
   { name: 'Trends', icon: TrendingUp, href: '/app/trends' },
   { name: 'AI Strategy', icon: Sparkles, href: '/app/strategy' },
+  { name: 'Studio Planner', icon: ClipboardCheck, href: '/app/planner' },
 ];
 
 function SidebarNav({

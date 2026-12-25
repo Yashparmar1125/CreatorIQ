@@ -38,8 +38,8 @@ const LEFT_NODES: FlowNode[] = [
     id: 'radar',
     side: 'left',
     label: 'Trends radar',
-    sub: 'Live niche signals',
-    note: 'Clusters rising topics and scores niche fit against your audience.',
+    sub: 'Rising topics',
+    note: 'Clusters rising topics and scores how well they fit your channel.',
     color: '#91F5D3',
     y: 138,
     icon: <TrendingUp size={18} className="text-[#167A59]" aria-hidden="true" />,
@@ -47,9 +47,9 @@ const LEFT_NODES: FlowNode[] = [
   {
     id: 'outliers',
     side: 'left',
-    label: '2σ outliers',
-    sub: 'Breakout videos',
-    note: 'Surfaces smaller channels beating their own subscriber baseline.',
+    label: 'Small breakouts',
+    sub: 'Beating average',
+    note: 'Spots smaller channels getting far more views than their usual baseline.',
     color: '#C9BCF0',
     y: 224,
     icon: <Activity size={18} className="text-[#4A2E8F]" aria-hidden="true" />,
@@ -103,7 +103,7 @@ export const CreatorWorkflowBeam: React.FC = () => {
   const activeNode = ALL_NODES.find((n) => n.id === selectedId) ?? LEFT_NODES[1];
 
   return (
-    <div className="rounded-3xl border-[1.5px] border-[#181719] bg-white p-4 shadow-[7px_7px_0_#91F5D3] sm:p-6">
+    <div className="rounded-3xl border-[1.5px] border-[#181719] bg-white p-4 shadow-[6px_6px_0_#E6DEFA] sm:p-6">
       <div className="flex items-center justify-between gap-2 pb-3 text-[11px] font-bold text-[#625D68]">
         <span className="whitespace-nowrap">Signals in</span>
         <span className="hidden font-mono text-[#4A2E8F] sm:inline">Hover or click a tool</span>

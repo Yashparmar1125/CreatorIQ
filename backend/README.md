@@ -1,73 +1,56 @@
-# CreatorIQ Backend — Microservice Architecture
+# CreatorIQ Backend — Containerized Microservices & ARQ Worker Architecture
 
-Containerized FastAPI microservices backend for CreatorIQ. All core services run over the `creatoriq-net` Docker bridge network and share a unified PostgreSQL 16 relational store, Redis 7 atomic key-pool & cache layer, and Qdrant 384-dimensional vector store.
+Containerized FastAPI microservices + dedicated Redis-backed **ARQ** background worker running over `creatoriq-net`, backed by PostgreSQL 16, Redis 7, and Qdrant.
 
 ---
 
-## 🏗️ Active Microservices Registry
+## 🏗️ Active Services Registry
 
 | Service | Container Name | Port | Health Endpoint | Primary Responsibilities |
 | :--- | :--- | :--- | :--- | :--- |
-| **API Gateway** | `ciq-api-gateway` | `8000` | `GET /health` | Single ingress proxy, RS256 JWT verification (7-day access / 30-day refresh), rate limiting, `X-User-Id` & `X-Session-Id` injection |
-| **Auth & Connectors** | `ciq-auth` | `8001` | `GET /auth/health` | User auth, RS256 JWT signing, Fernet AES-128-CBC OAuth token vault, 3-Unit YouTube Deep Sync, YouTube Analytics API v2 measured retention, Google Docs, Google Calendar & Notion API execution |
-| **Channel Service** | `ciq-channel` | `8002` | `GET /health` | Creator profile & 7-step onboarding state, 19-niche taxonomy, channel overview metrics, content planner & analytics endpoints |
-| **Trend & Strategy** | `ciq-trend` | `8003` | `GET /health` | 4-Gate signal harvester, 384-D `all-MiniLM-L6-v2` + Qdrant clustering, Multi-Attribute TVS & $2\sigma$ outlier scoring, `CopilotAgent` (6-layer context + 14 parallel tools), 3-tier LLM router & `RedisKeyPool` |
-| **ML Forecast Engine** | `ciq-ml` | `8007` | `GET /health` | 85-Feature LightGBM Virality Probability Classifier (`ForecastEngine`) & 90-day parametric trajectory projection (`emerging` / `growing` / `peaking` / `declining`) |
-| **PostgreSQL 16** | `ciq-postgres` | `5432` | `pg_isready` | Persistent storage for all 14 production relational tables |
-| **Redis 7** | `ciq-redis` | `6379` | `redis-cli ping` | Atomic round-robin API key pools (`creatoriq:keypool:*`), per-key `429` cooldown TTLs, and feed snapshot caching |
-
-> **Architectural Consolidation Note:** Strategy (`CopilotAgent`, SSE streaming, long-term memory), Planner integrations, and Trend intelligence are unified inside `ciq-trend (:8003)` to allow zero-latency access to `TrendConcept`, `ConceptDailySignal`, and `ChannelOutlier` tables during autonomous tool execution.
+| **API Gateway** | `ciq-api-gateway` | `8000` | `GET /full-health` | Reverse proxy, RS256 JWT validation, `X-Request-Id` & `X-Process-Time-Ms` tracing, SSE streaming across `/v1/{auth,channels,trends,strategy,competitors,studio,ml}` |
+| **Auth & Connectors** | `ciq-auth` | `8001` | `GET /auth/health` | Auth, RS256 JWT signing, Fernet AES-128-CBC OAuth vault, 3-unit YouTube Deep Sync, Analytics API v2, Google Docs/Calendar & Notion clients |
+| **Channel Service** | `ciq-channel` | `8002` | `GET /health` | Creator profile, maturity classification, 19-niche taxonomy, channel metrics & outlier baselines |
+| **Trend, Agent & Studio** | `ciq-trend` | `8003` | `GET /health` | LangGraph Multi-Agent Copilot (`Supervisor` + 4 specialists + native HITL `interrupt()`), official MCP v2 `MCPServer` (17 Pydantic-typed tools), LiteLLM true-streaming gateway, Hybrid Semantic Memory, Multilingual Dense+BM25 RRF, Creator-DNA scoring, Competitor Breakout Radar (`/competitors/*`), Closed-Loop Studio API (`/studio/*`) |
+| **ARQ Async Worker** | `ciq-trend-worker` | — | `docker logs` | Decoupled Redis-backed worker (`arq app.worker.WorkerSettings`) owning 6h concept collection, 6h discovery, 6h competitor radar sync, daily 03:00 UTC offline ML retraining, Monday weekly opportunity briefs, and durable post-chat memory extraction |
+| **ML Forecast Engine** | `ciq-ml` | `8007` | `GET /ml/registry/status` | Honest Holt Damped Trend + Split Conformal Prediction (`<7` obs returns `insufficient_history`), offline leakage-free 85-feature LightGBM trainer (`POST /internal/ml/train`) + versioned `ModelRegistry`, and feature-based Packaging Scorer |
+| **PostgreSQL 16** | `ciq-postgres` | `5432` | `pg_isready` | Relational persistence (users, channels, trends, concepts, `tracked_competitors`, `competitor_breakout_alerts`, `studio_projects`, `proactive_briefs`, `ml_model_evaluations`) |
+| **Redis 7** | `ciq-redis` | `6379` | `redis-cli ping` | Atomic round-robin API key pools (`keypool:*`), per-key cooldown TTLs, and ARQ job queue |
+| **Qdrant** | `ciq-qdrant` | `6333` | TCP `:6333` | Multilingual vector collections (`trend_concepts` and per-user `creator_memories`) |
 
 ---
 
-## ⚡ Quick Start (Docker — Recommended)
-
-```powershell
-cd backend
-.\scripts\docker-up.ps1
-```
-
-Or run directly with Docker Compose:
+## ⚡ Quick Start (Docker)
 
 ```bash
 cd backend
 docker compose up -d --build
 ```
 
-**API Gateway Entry Point:** `http://localhost:8000/v1`
-
----
-
-## 🔑 Multi-Key Pool & Environment Configuration (`backend/.env`)
-
-CreatorIQ uses `RedisKeyPool` (`backend/services/trend/app/core/key_pool.py`) to accept comma-separated pools of API keys for zero-downtime rotation and automatic `429` quarantine:
-
-- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — Google & YouTube OAuth 2.0
-- `NOTION_CLIENT_ID` / `NOTION_CLIENT_SECRET` — Notion OAuth 2.0
-- `YOUTUBE_API_KEYS` — Comma-separated YouTube Data API v3 keys (60-min cooldown on `403 quotaExceeded`)
-- `SERPAPI_API_KEYS` — Comma-separated SerpApi Google Trends keys (60-min cooldown on `429`)
-- `TAVILY_API_KEYS` — Comma-separated Tavily web search keys (30-min cooldown on `429`)
-- `GROQ_API_KEYS` — Comma-separated Groq LPU keys for Tier-1 `llama-3.3-70b-versatile` inference (90s cooldown)
-- `GEMINI_API_KEYS` — Comma-separated Google Gemini keys for Tier-2 `gemini-2.5-flash` inference (90s cooldown)
-- `OPENROUTER_API_KEYS` — Comma-separated OpenRouter keys for Tier-3 `openai/gpt-4o-mini` inference (90s cooldown)
-- `AES_ENCRYPTION_KEY` — 32-byte URL-safe base64 Fernet key for encrypting OAuth tokens at rest
-- `INTERNAL_SERVICE_TOKEN` — Shared secret (`X-Internal-Service-Token`) for service-to-service RPC calls
-
-Generate a Fernet encryption key:
+Verify live endpoints & worker:
 ```powershell
-python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-```
-
-Generate RS256 JWT keypair (`secrets/jwt-private.pem` & `secrets/jwt-public.pem`):
-```powershell
-.\scripts\generate-jwt-keys.ps1
+curl http://localhost:8000/full-health
+curl http://localhost:8000/v1/ml/registry/status
+docker logs ciq-trend-worker --tail 30
 ```
 
 ---
 
-## 📖 Detailed Backend Documentation
+## 🔑 Key Environment Variables (`backend/.env`)
 
-- **[Master Database Schema (`docs/master_schema.md`)](./docs/master_schema.md)** — Complete 14-table ER diagram and column specifications.
-- **[Service Registry & Internal RPC Guide (`docs/service_registry.md`)](./docs/service_registry.md)** — Service responsibilities, headers, and inter-service HTTP contracts.
-- **[Algorithms & Mathematical Models (`../docs/ALGORITHMS_AND_MATHEMATICAL_MODELS.md`)](../docs/ALGORITHMS_AND_MATHEMATICAL_MODELS.md)** — Full mathematical specification of all backend pipelines.
-- **[Copilot Agent & Connectors Architecture (`../docs/COPILOT_AGENT_AND_CONNECTORS_ARCHITECTURE.md`)](../docs/COPILOT_AGENT_AND_CONNECTORS_ARCHITECTURE.md)** — Deep dive into `CopilotAgent` and OAuth connectors.
+- **OAuth & Security**: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `NOTION_CLIENT_ID`, `NOTION_CLIENT_SECRET`, `AES_ENCRYPTION_KEY`, `INTERNAL_SERVICE_TOKEN`
+- **Multi-Key Pools (`RedisKeyPool`)**: `YOUTUBE_API_KEYS`, `SERPAPI_API_KEYS`, `TAVILY_API_KEYS`, `GROQ_API_KEYS`, `GEMINI_API_KEYS`, `OPENROUTER_API_KEYS`
+- **Worker & Scheduler Decoupling**: `ENABLE_EMBEDDED_SCHEDULER=false`, `ENABLE_ARQ_WORKER=true`
+- **Multilingual Embeddings**: `EMBEDDING_MODEL=intfloat/multilingual-e5-small` (or `BAAI/bge-m3`), `EMBEDDING_DIM=384` (or `1024`), `SUPPORTED_LANGUAGES=en,hi,es,pt,fr,de,ja,ko,ta,te,mr,bn,id`
+- **Optional Observability & MLOps**: `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`, `MLFLOW_TRACKING_URI`
+
+---
+
+## 🧪 Running Service Test Suites
+
+```powershell
+$env:PYTHONPATH="$PWD\backend\services\trend"; python -m pytest backend\services\trend\tests -v
+$env:PYTHONPATH="$PWD\backend\services\ml"; python -m pytest backend\services\ml\tests -v
+$env:PYTHONPATH="$PWD\backend\services\channel"; python -m pytest backend\services\channel\tests -v
+$env:PYTHONPATH="$PWD\backend\services\auth"; python -m pytest backend\services\auth\tests -v
+```

@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { useTrendsStore, type Trend } from '../../../stores/useTrendsStore';
 import { FeedHistoryDrawer } from '../components/FeedHistoryDrawer';
 import { TrendMiniChart } from '../components/TrendMiniChart';
+import { CompetitorRadarPanel } from '../components/CompetitorRadarPanel';
 import {
   cleanTrendText,
   cleanTrendTitle,
@@ -566,6 +567,9 @@ export const TrendsPage: React.FC = () => {
           })}
         </div>
       )}
+
+      {/* Phase 3 Competitor Breakout Radar */}
+      <CompetitorRadarPanel />
     </div>
   );
 };

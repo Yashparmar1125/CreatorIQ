@@ -58,9 +58,9 @@ def evaluate_fit_quality(
     mae: float,
     obs_count: int,
 ) -> str:
-    """Classifies model fit quality based on empirical accuracy."""
+    """Classifies model fit quality based on genuine out-of-sample empirical accuracy."""
     if obs_count < 7:
-        return "synthetic_calibrated"
+        return "insufficient_data"
     if r2 >= 0.85 and ci_coverage >= 85.0 and mae <= 5.0:
         return "high_accuracy"
     if r2 >= 0.60 and ci_coverage >= 70.0 and mae <= 10.0:
@@ -82,14 +82,14 @@ def build_accuracy_metrics(
 
     if len(yt) != len(yp) or len(yt) == 0:
         return {
-            "mae": 0.0,
-            "rmse": 0.0,
-            "mape_pct": 0.0,
-            "r2_score": 1.0,
-            "ci_coverage_pct": 100.0,
-            "fit_quality": "synthetic_calibrated" if obs_count < 7 else "insufficient_data",
+            "mae": None,
+            "rmse": None,
+            "mape_pct": None,
+            "r2_score": None,
+            "ci_coverage_pct": None,
+            "fit_quality": "insufficient_data",
             "latency_ms": round(latency_ms, 2),
-            "observations_evaluated": len(yt),
+            "observations_evaluated": 0,
         }
 
     mae = compute_mae(yt, yp)

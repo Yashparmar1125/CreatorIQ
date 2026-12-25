@@ -20,7 +20,7 @@ def resolve_target(path: str) -> RouteTarget:
         return RouteTarget(service="auth", base_url=settings.auth_service_url)
     if first == "channels":
         return RouteTarget(service="channel", base_url=settings.channel_service_url)
-    if first in {"trends", "strategy", "chat"}:
+    if first in {"trends", "strategy", "chat", "competitors", "studio"}:
         return RouteTarget(service="trend", base_url=settings.trend_service_url)
     if first == "ml":
         return RouteTarget(service="ml", base_url=settings.ml_service_url)
@@ -39,7 +39,11 @@ def is_public_auth_path(path: str, method: str) -> bool:
         or path.startswith("auth/youtube")
     ):
         return True
-    if m == "GET" and (path.startswith("ml/evaluations") or path == "ml/health"):
+    if m == "GET" and (
+        path.startswith("ml/evaluations")
+        or path.startswith("ml/registry")
+        or path == "ml/health"
+    ):
         return True
     if "/internal/" in f"/{path}":
         return True

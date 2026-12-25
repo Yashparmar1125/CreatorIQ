@@ -1,18 +1,41 @@
+"""CreatorIQ Autonomous Copilot Agent (Phase 2 — LangGraph Multi-Agent + Semantic Memory + HITL).
+
+Preserves 100% wire compatibility with the React SSE frontend (`session`, `step`, `card`,
+`token`, `done`) while upgrading the engine underneath to:
+  1. Real LangGraph `StateGraph` orchestration (Supervisor -> 4 Specialists -> Tool Executor).
+  2. Native LangGraph `interrupt()` + `Command(resume=...)` Human-in-the-Loop approval gates
+     for external workspace writes (`schedule_content_milestone`, `export_script_to_vault`).
+  3. Mem0-style Hybrid Semantic Memory (`SemanticMemoryService`) retrieving only prompt-relevant
+     creator facts + pinned `avoid`/`dislike` guardrails.
+  4. True token-by-token streaming via `llm_gateway.stream_chat()`.
+  5. Langfuse + OpenTelemetry turn tracing (`AgentTraceSession`).
+"""
+
+from __future__ import annotations
+
 import asyncio
 import json
 import logging
-import time
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Any, AsyncGenerator
+from typing import Any, AsyncGenerator, Literal
 
+from langgraph.types import Command
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agent.tool_registry import AGENT_TOOLS, ToolRegistry
-from app.core.config import settings
+from app.agent.graph_runtime import (
+    CopilotGraphRuntime,
+    GraphRuntimeDeps,
+    bind_graph_runtime_deps,
+    copilot_graph_runtime,
+)
+from app.agent.semantic_memory import SemanticMemoryService
+from app.agent.tool_registry import ToolRegistry
+from app.agent.tracing import AgentTraceSession
 from app.core.db import SessionLocal
-from app.core.llm_router import llm_router
+from app.core.llm_router import LLMGateway, llm_gateway
 from app.models.chat_models import AgentToolCallLog, ChatMessage, ChatSession
 from app.repositories.memory_repository import MemoryRepository
 
@@ -20,60 +43,33 @@ logger = logging.getLogger(__name__)
 
 CONVERSATIONAL_GREETINGS = {"hi", "hello", "hey", "hii", "hiii", "yo", "sup", "thanks", "thank you"}
 
-# Tool -> connector id. Tools that read the creator's own profile, memory or
-# CreatorIQ's internal trend catalog are always available natively.
-_TOOL_CONNECTORS: dict[str, str] = {
-    "search_youtube_live": "youtube",
-    "get_channel_outliers": "youtube",
-    "get_calendar_schedule": "calendar",
-    "schedule_content_milestone": "calendar",
-    "search_knowledge_vault": "vault",
-    "export_script_to_vault": "vault",
-}
-_ALWAYS_AVAILABLE_TOOLS = {
-    "get_my_channel",
-    "remember",
-    "recall",
-    "get_my_saved_trends",
-    "search_trends",
-    "get_trend_detail",
-    "find_small_channel_outliers",
-    "search_web",
-}
+
+class ExtractedMemoryItem(BaseModel):
+    category: Literal["preference", "project", "schedule", "style", "avoid"] = "preference"
+    key: str = Field(..., min_length=2, max_length=120)
+    value: str = Field(..., min_length=2, max_length=500)
 
 
-def _filter_tools_by_connectors(
-    tools: list[dict[str, Any]], active_connectors: list[str] | None
-) -> list[dict[str, Any]]:
-    """Restrict the agent tool set to the connectors the client enabled."""
-    if not active_connectors:
-        return [
-            t for t in tools if t["function"]["name"] in _ALWAYS_AVAILABLE_TOOLS
-        ]
-
-    allowed = set(active_connectors)
-    if "drive" in allowed or "notion" in allowed or "vault" in allowed:
-        allowed.add("vault")
-    return [
-        t
-        for t in tools
-        if t["function"]["name"] in _ALWAYS_AVAILABLE_TOOLS
-        or _TOOL_CONNECTORS.get(t["function"]["name"]) in allowed
-    ]
-
-
-def _compact_tool_result_for_llm(tool_result: dict[str, Any], max_chars: int = 2400) -> str:
-    """Compact tool output JSON so we stay well below Groq's 8K TPM ceiling."""
-    raw = json.dumps(tool_result, ensure_ascii=False)
-    if len(raw) <= max_chars:
-        return raw
-    return raw[:max_chars] + "...(truncated)"
+class MemoryExtractionEnvelope(BaseModel):
+    memories: list[ExtractedMemoryItem] = Field(default_factory=list, max_length=3)
 
 
 class CopilotAgent:
-    def __init__(self) -> None:
-        self.tool_registry = ToolRegistry()
+    """High-level SSE streaming facade backed by LangGraph, Semantic Memory, and MCP tools."""
+
+    def __init__(
+        self,
+        *,
+        runtime: CopilotGraphRuntime | None = None,
+        gateway: LLMGateway | None = None,
+        tool_registry: ToolRegistry | None = None,
+        semantic_memory: SemanticMemoryService | None = None,
+    ) -> None:
         self.memory_repo = MemoryRepository()
+        self.semantic_memory = semantic_memory or SemanticMemoryService(repo=self.memory_repo)
+        self.tool_registry = tool_registry or ToolRegistry(semantic_memory=self.semantic_memory)
+        self.gateway = gateway or llm_gateway
+        self.runtime = runtime or copilot_graph_runtime
 
     async def _extract_and_save_memories_bg(
         self,
@@ -81,11 +77,7 @@ class CopilotAgent:
         user_prompt: str,
         assistant_reply: str,
     ) -> None:
-        """
-        ChatGPT/Claude-style silent background memory extraction.
-        Detects when the creator reveals a preference, active video project, filming constraint,
-        or style rule and persists it into `creator_memory` without blocking the chat stream.
-        """
+        """Pydantic-validated silent background memory extraction with semantic deduplication."""
         if len(user_prompt.strip()) < 12:
             return
         try:
@@ -96,10 +88,9 @@ class CopilotAgent:
                         "You are a silent memory extractor for a YouTube creator copilot.\n"
                         "Inspect the user's message. If the user reveals any lasting personal preference, "
                         "active video project they are working on, filming/publishing schedule preference, "
-                        "format constraint, or topic they want to avoid, output a JSON array of objects:\n"
-                        '[{"category": "preference|project|schedule|style|avoid", "key": "short_snake_key", "value": "concise fact"}]\n'
-                        "If no new personal fact, project decision, or preference is stated by the user, output ONLY `[]`.\n"
-                        "Do not output markdown fences or explanations—only valid JSON."
+                        "format constraint, or topic they want to avoid, extract up to 3 concise memory items.\n"
+                        "If no new personal fact, project decision, or preference is stated by the user, "
+                        "return an empty `memories` list."
                     ),
                 },
                 {
@@ -107,115 +98,50 @@ class CopilotAgent:
                     "content": f"User message: {user_prompt[:800]}\nAssistant summary: {assistant_reply[:400]}",
                 },
             ]
-            resp = await llm_router.chat(extraction_messages, temperature=0.1, prefer_provider="gemini")
-            raw_content = (resp.get("content") or "").strip()
-            if not raw_content or raw_content == "[]":
-                return
-            # Strip optional markdown code fences
-            if raw_content.startswith("```"):
-                raw_content = raw_content.strip("`").removeprefix("json").strip()
-            items = json.loads(raw_content)
-            if not isinstance(items, list) or not items:
+            parsed = await self.gateway.chat_structured(
+                extraction_messages,
+                response_model=MemoryExtractionEnvelope,
+                temperature=0.1,
+                prefer_provider="gemini",
+            )
+            if not parsed.memories:
                 return
 
             async with SessionLocal() as bg_db:
-                for item in items[:3]:
-                    if isinstance(item, dict) and item.get("key") and item.get("value"):
-                        await self.memory_repo.upsert_memory(
-                            bg_db,
-                            user_id=user_id,
-                            category=str(item.get("category") or "preference")[:64],
-                            key=str(item["key"])[:120],
-                            value=str(item["value"])[:500],
-                            confidence=0.95,
-                        )
+                for item in parsed.memories[:3]:
+                    await self.semantic_memory.remember_semantic(
+                        bg_db,
+                        user_id=user_id,
+                        category=item.category[:64],
+                        key=item.key[:120],
+                        value=item.value[:500],
+                        confidence=0.95,
+                    )
                 await bg_db.commit()
         except Exception as e:
             logger.debug("Silent background memory extraction skipped: %s", e)
 
-    async def run_chat_stream(
+    async def _dispatch_memory_extraction(
         self,
-        db: AsyncSession,
         user_id: uuid.UUID,
-        session_id: uuid.UUID | None,
-        prompt: str,
+        user_prompt: str,
+        assistant_reply: str,
+    ) -> None:
+        """Enqueue memory extraction onto the durable ARQ worker if available, else run in-process."""
+        try:
+            from app.worker import enqueue_memory_extraction
+
+            if await enqueue_memory_extraction(str(user_id), user_prompt, assistant_reply):
+                return
+        except Exception:
+            pass
+        asyncio.create_task(self._extract_and_save_memories_bg(user_id, user_prompt, assistant_reply))
+
+    def _build_system_prompt(
+        self,
         creator_context: dict[str, Any],
-        *,
-        active_connectors: list[str] | None = None,
-    ) -> AsyncGenerator[str, None]:
-        """
-        Executes autonomous Copilot agent loop and yields real-time Server-Sent Events (SSE).
-        """
-        # 1. Session Setup
-        session = None
-        if session_id:
-            s_res = await db.execute(
-                select(ChatSession).where(ChatSession.id == session_id, ChatSession.user_id == user_id)
-            )
-            session = s_res.scalar_one_or_none()
-
-        if not session:
-            session = ChatSession(
-                id=uuid.uuid4(),
-                user_id=user_id,
-                title=prompt[:42].strip() if len(prompt) > 42 else prompt.strip() or "Strategy Session",
-            )
-            db.add(session)
-            await db.flush()
-
-        yield f"data: {json.dumps({'type': 'session', 'session_id': str(session.id)})}\n\n"
-
-        # 2. Add user message
-        user_msg = ChatMessage(
-            id=uuid.uuid4(),
-            session_id=session.id,
-            user_id=user_id,
-            role="user",
-            content=prompt,
-        )
-        db.add(user_msg)
-        await db.flush()
-
-        # 3. Conversational Fast-Path (Natural, connected greeting)
-        norm_prompt = prompt.lower().strip()
-        if norm_prompt in CONVERSATIONAL_GREETINGS:
-            channel_name = creator_context.get("channel_name")
-            dash_trends = creator_context.get("dashboard_trends") or []
-            top_topic = dash_trends[0].get("topic") if dash_trends else None
-            if channel_name and top_topic:
-                greeting = (
-                    f"Hey {channel_name}! Good to see you. I have your latest channel context loaded—"
-                    f"and I noticed **{top_topic}** is sitting at the top of your opportunity feed right now. "
-                    f"Want to break down an angle for that, work on a script, or check your schedule?"
-                )
-            elif channel_name:
-                greeting = (
-                    f"Hey {channel_name}! I have your channel profile and recent outliers loaded. "
-                    f"What are we building today—brainstorming your next video, tightening a hook, or planning your upload schedule?"
-                )
-            else:
-                greeting = (
-                    "Hey! What are we working on today—exploring a video idea, sharpening a title and hook, or mapping out your content schedule?"
-                )
-            for word in greeting.split(" "):
-                yield f"data: {json.dumps({'type': 'token', 'delta': word + ' '})}\n\n"
-                await asyncio.sleep(0.02)
-
-            asst_msg = ChatMessage(
-                id=uuid.uuid4(),
-                session_id=session.id,
-                user_id=user_id,
-                role="assistant",
-                content=greeting,
-                metadata_json={"tools_used": []},
-            )
-            db.add(asst_msg)
-            session.updated_at = datetime.now(timezone.utc)
-            await db.commit()
-            yield f"data: {json.dumps({'type': 'done', 'message_id': str(asst_msg.id)})}\n\n"
-            return
-
-        # 4. Living Creator Context Graph Assembly
+        relevant_memories: list[dict[str, Any]],
+    ) -> str:
         ist = timezone(timedelta(hours=5, minutes=30))
         now_ist = datetime.now(ist)
         upcoming_days_map = ", ".join(
@@ -225,10 +151,14 @@ class CopilotAgent:
             ]
         )
 
-        memories = await self.memory_repo.get_user_memories(db, user_id, limit=15)
         memory_bullets = (
-            "\n".join([f"• [{m['category']}] {m['key']}: {m['value']}" for m in memories])
-            if memories
+            "\n".join(
+                [
+                    f"• [{m['category']}] {m['key']}: {m['value']}"
+                    for m in relevant_memories
+                ]
+            )
+            if relevant_memories
             else "None recorded yet."
         )
 
@@ -266,7 +196,6 @@ class CopilotAgent:
             else "No historical outlier videos indexed yet."
         )
 
-        # Dashboard Top 5 Trends & Saved Trends
         dash_trends = creator_context.get("dashboard_trends") or []
         dash_trends_summary = (
             "\n".join(
@@ -281,7 +210,6 @@ class CopilotAgent:
         saved_trends = creator_context.get("saved_trends") or []
         saved_summary = ", ".join([f'"{s}"' for s in saved_trends]) if saved_trends else "None saved yet."
 
-        # Cross-session episodic continuity
         episodic_notes = creator_context.get("recent_sessions_summary") or []
         episodic_summary = (
             "\n".join([f"  • {note}" for note in episodic_notes])
@@ -289,14 +217,14 @@ class CopilotAgent:
             else "  No prior chat sessions."
         )
 
-        # Optional attached trend context passed directly from TrendDetailPage
         attached_trend = creator_context.get("attached_trend_context")
         attached_trend_block = ""
         if isinstance(attached_trend, dict) and attached_trend.get("topic"):
             at_proofs = attached_trend.get("proof_videos") or []
             proof_lines = "; ".join(
                 [
-                    f"\"{pv.get('title')}\" by {pv.get('channel_title') or pv.get('channel') or 'Creator'} ({pv.get('view_count') or pv.get('views') or 0:,} views, {pv.get('reach_ratio') or pv.get('reach_multiplier') or ''}x reach)"
+                    f"\"{pv.get('title')}\" by {pv.get('channel_title') or pv.get('channel') or 'Creator'} "
+                    f"({pv.get('view_count') or pv.get('views') or 0:,} views, {pv.get('reach_ratio') or pv.get('reach_multiplier') or ''}x reach)"
                     for pv in at_proofs[:3]
                     if isinstance(pv, dict)
                 ]
@@ -312,15 +240,14 @@ class CopilotAgent:
                 f"• Breakout Proof Videos: {proof_lines or 'None listed'}\n\n"
             )
 
-        system_prompt = (
-            "You are CreatorIQ Copilot—a sharp, deeply personal YouTube Executive Producer and creative partner "
-            "with the conversational intelligence of Claude and ChatGPT.\n"
-            "You know this creator, their channel, their best-performing videos, their active dashboard trends, "
+        return (
+            "You are CreatorIQ Copilot—a sharp, deeply personal YouTube Executive Producer and creative partner.\n"
+            "You know this creator, their channel DNA, their best-performing videos, their active dashboard trends, "
             "and their past conversations intimately.\n\n"
             "=== LIVE TEMPORAL ANCHOR (USE THIS EXACT DATE/TIME) ===\n"
             f"• Current Date & Time (IST): {now_ist.strftime('%A, %B %d, %Y at %I:%M %p IST')} ({now_ist.isoformat()})\n"
             f"• Next 7 Days Calendar Reference: {upcoming_days_map}\n"
-            "• NEVER hallucinate past years like 2024 or 2025. Always anchor schedules and deadlines to the live 2026 dates above.\n\n"
+            "• NEVER hallucinate past years like 2024 or 2025. Always anchor schedules to the live dates above.\n\n"
             "=== WHO YOU ARE WORKING WITH (LIVE CREATOR CONTEXT) ===\n"
             f"• Channel: {channel_desc}\n"
             f"• Core Niches: {niches}\n"
@@ -332,35 +259,307 @@ class CopilotAgent:
             "=== CREATOR'S LIVE DASHBOARD & SAVED OPPORTUNITIES ===\n"
             f"• Current Top Ranked Opportunities on Dashboard:\n{dash_trends_summary}\n"
             f"• Creator's Saved Trends: {saved_summary}\n\n"
-            "=== PERSISTENT CREATOR MEMORY & RECENT CONVERSATIONS ===\n"
-            f"• Remembered Preferences & Projects:\n{memory_bullets}\n"
+            "=== RELEVANT SEMANTIC CREATOR MEMORY & RECENT CONTINUITY ===\n"
+            f"• Semantically Recalled Preferences & Guardrails:\n{memory_bullets}\n"
             f"• Recent Cross-Session Continuity:\n{episodic_summary}\n\n"
-            "=== HOW TO THINK & RESPOND (INTENT-ADAPTIVE INTELLIGENCE) ===\n"
-            "CRITICAL RULE: Match your response format, length, and tone to what the creator actually asked for. "
-            "NEVER dump a generic 3-title strategy table when the user asks a specific question, asks to schedule something, or wants a quick iteration.\n\n"
-            "1. WHEN ASKED TO SCHEDULE OR CHECK CALENDAR (e.g. 'schedule this', 'book this video', 'when am I free?'):\n"
-            "   • Immediately call `schedule_content_milestone` (or `get_calendar_schedule`).\n"
-            "   • If the user didn't specify a date/time, pick the next optimal evening slot (e.g., tomorrow or the next weekday at 19:30 IST: "
-            f"`{(now_ist + timedelta(days=1)).strftime('%Y-%m-%d')}T19:30:00+05:30`).\n"
-            "   • If `schedule_content_milestone` succeeds (`scheduled: true`), reply with a warm, concise confirmation showing the booked title, exact IST date/time, and the clickable Google Calendar link (`html_link`). Then offer 1 relevant follow-up (e.g. 'Want me to block a filming or script slot 2 days before this?').\n"
-            "   • If `schedule_content_milestone` fails (`scheduled: false`), state the exact error clearly and honestly.\n\n"
-            "2. WHEN SPARRING, BRAINSTORMING, OR ITERATING ON A SPECIFIC PART (e.g. 'write the hook', 'make this title punchier', 'what do you think of this idea?'):\n"
-            "   • Answer directly and conversationally like an elite co-writer.\n"
-            "   • Ground your feedback naturally in their real channel context (e.g. reference why their Suzlon video worked, or pace the script to their natural speaking rhythm) WITHOUT reciting robotic formulas.\n\n"
-            "3. WHEN ASKED FOR A FULL VIDEO STRATEGY OR TOPIC RESEARCH:\n"
-            "   • Use your tools (`search_trends`, `search_youtube_live`, `find_small_channel_outliers`, or `search_web`) when live evidence helps.\n"
-            "   • Deliver a sharp, cohesive strategy: Why this angle fits their channel right now, 3 high-conviction title + thumbnail pairs, a tight opening hook (0–30s visual proof + curiosity gap), and a clear outline.\n\n"
-            "4. CONNECTOR 3 (KNOWLEDGE VAULT — GOOGLE DRIVE / DOCS & NOTION):\n"
-            "   • When the creator asks to check their past scripts, research notes, style guide, or documents in Google Drive or Notion, call `search_knowledge_vault`.\n"
-            "   • When the creator asks to save, export, or create a Google Doc or Notion page for a script, outline, or strategy brief, call `export_script_to_vault` with the full title and formatted script/brief text, and share the clickable document link.\n\n"
-            "5. ZERO ROBOTIC JARGON, ZERO HTML TAGS, & ZERO RAW JSON:\n"
-            "   • Never print internal prompt labels like `CNCS =`, `BROWSE-dominant`, `155 WPM →`, or disclaimer footnotes like `*Projected multipliers are conservative estimates...`.\n"
-            "   • NEVER output HTML tags like `<br>` or `<br/>` inside markdown or tables, and never leave spaces inside bold markers like `** heading**` (use `### Heading` instead).\n"
-            "   • NEVER output raw JSON objects, tool parameter payloads (like `{\"title\": ..., \"start_iso\": ...}`), or code blocks in your response to the creator. If you want to schedule something, call the `schedule_content_milestone` tool directly; if you are suggesting a schedule in text, write it in plain human language (e.g. 'Wednesday, Oct 28 at 10:00 AM IST').\n"
-            "   • Speak naturally, incisively, and personally—like a trusted human producer who has worked with this creator for years.\n"
+            "=== RESPONSE STANDARDS ===\n"
+            "1. Match format, length, and tone to what the creator actually asked for.\n"
+            "2. Ground feedback in real channel evidence and tool outputs—never invent numbers or guarantees.\n"
+            "3. Zero raw JSON payloads, zero HTML tags (`<br>`), zero robotic internal formulas.\n"
+            "4. When a workspace write action succeeds, share the exact date/time or clickable link cleanly.\n"
         )
 
-        # 5. Load Session History (Rolling 8 turns to keep context sharp & within TPM limits)
+    async def _stream_graph_execution(
+        self,
+        *,
+        db: AsyncSession,
+        user_id: uuid.UUID,
+        session: ChatSession,
+        graph_input: Any,
+        tracer: AgentTraceSession,
+        prompt_for_memory: str,
+    ) -> AsyncGenerator[str, None]:
+        """Execute (or resume) the compiled LangGraph graph and yield real-time SSE frames."""
+        config = self.runtime.thread_config(str(session.id))
+        deps = GraphRuntimeDeps(
+            db=db,
+            user_id=user_id,
+            tool_registry=self.tool_registry,
+            gateway=self.gateway,
+            tracer=tracer,
+        )
+
+        seen_tools_count = 0
+        seen_cards_count = 0
+        interrupted_payload: dict[str, Any] | None = None
+
+        with bind_graph_runtime_deps(deps):
+            async for update in self.runtime.graph.astream(
+                graph_input,
+                config=config,
+                stream_mode="updates",
+            ):
+                if "__interrupt__" in update:
+                    interrupts = update["__interrupt__"]
+                    if interrupts:
+                        first = interrupts[0]
+                        interrupted_payload = (
+                            getattr(first, "value", first)
+                            if not isinstance(first, dict)
+                            else first
+                        )
+                    break
+
+                for node_name, node_out in update.items():
+                    if not isinstance(node_out, dict):
+                        continue
+
+                    if node_name == "supervisor" and node_out.get("route"):
+                        yield (
+                            f"data: {json.dumps({'type': 'agent_route', 'route': node_out['route'], 'reasoning': node_out.get('route_reasoning', ''), 'needs_tools': node_out.get('needs_tools', True)})}\n\n"
+                        )
+
+                    elif node_name == "specialist_plan":
+                        for pc in node_out.get("pending_tool_calls") or []:
+                            yield (
+                                f"data: {json.dumps({'type': 'step', 'tool': pc['name'], 'label': pc['label'], 'summary': pc['summary'], 'status': 'running'})}\n\n"
+                            )
+
+                    elif node_name == "tool_executor":
+                        all_exec = node_out.get("executed_tools") or []
+                        for item in all_exec[seen_tools_count:]:
+                            db.add(
+                                AgentToolCallLog(
+                                    id=uuid.uuid4(),
+                                    user_id=user_id,
+                                    session_id=session.id,
+                                    tool_name=item["tool"],
+                                    args_json=item.get("args") or {},
+                                    duration_ms=int(item.get("duration_ms") or 0),
+                                    provider_model=str(node_out.get("model") or "langgraph"),
+                                    success="error" not in (item.get("data") or {}),
+                                )
+                            )
+                            yield (
+                                f"data: {json.dumps({'type': 'step', 'tool': item['tool'], 'label': item['label'], 'summary': item['summary'], 'duration_ms': item.get('duration_ms', 0), 'status': 'done'})}\n\n"
+                            )
+                        seen_tools_count = len(all_exec)
+
+                        all_cards = node_out.get("emitted_cards") or []
+                        for card in all_cards[seen_cards_count:]:
+                            yield (
+                                f"data: {json.dumps({'type': 'card', 'card_type': card['card_type'], 'payload': card['payload']})}\n\n"
+                            )
+                        seen_cards_count = len(all_cards)
+
+        # ── Case A: Paused at LangGraph HITL interrupt() awaiting creator confirmation ──
+        if interrupted_payload is not None:
+            summary_line = interrupted_payload.get("summary") or f"Run `{interrupted_payload.get('tool')}`"
+            pause_text = (
+                f"Before I make changes to your connected workspace (**{summary_line}**), "
+                "please confirm below so I can proceed."
+            )
+            yield f"data: {json.dumps({'type': 'approval_required', 'approval': interrupted_payload})}\n\n"
+            yield f"data: {json.dumps({'type': 'token', 'delta': pause_text})}\n\n"
+
+            asst_msg = ChatMessage(
+                id=uuid.uuid4(),
+                session_id=session.id,
+                user_id=user_id,
+                role="assistant",
+                content=pause_text,
+                metadata_json={
+                    "awaiting_approval": True,
+                    "approval": interrupted_payload,
+                    "trace": tracer.summary(),
+                },
+            )
+            db.add(asst_msg)
+            session.updated_at = datetime.now(timezone.utc)
+            await db.commit()
+            yield f"data: {json.dumps({'type': 'done', 'message_id': str(asst_msg.id), 'awaiting_approval': True})}\n\n"
+            return
+
+        # ── Case B: Graph completed -> stream final synthesis token-by-token ──
+        snapshot = await self.runtime.graph.aget_state(config)
+        final_state: dict[str, Any] = dict(snapshot.values) if snapshot and snapshot.values else {}
+
+        final_text = (final_state.get("draft_response") or "").strip()
+        executed_tools = list(final_state.get("executed_tools") or [])
+        emitted_cards = list(final_state.get("emitted_cards") or [])
+        last_provider = str(final_state.get("provider") or "groq")
+        last_model = str(final_state.get("model") or "openai/gpt-oss-120b")
+        last_usage: dict[str, Any] = dict(final_state.get("usage") or {})
+        streamed_live = False
+
+        if not final_text:
+            synth_messages = list(final_state.get("messages") or [])
+            if executed_tools:
+                synth_messages.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            "Respond directly to the creator's request using the tool results above. "
+                            "Keep your response natural, accurate to the tool outputs, and tailored to their intent. "
+                            "Do not call any more tools."
+                        ),
+                    }
+                )
+            streamed_parts: list[str] = []
+            try:
+                async for chunk in self.gateway.stream_chat(
+                    synth_messages,
+                    temperature=0.55,
+                    prefer_provider="groq",
+                ):
+                    if chunk.delta:
+                        streamed_live = True
+                        streamed_parts.append(chunk.delta)
+                        yield f"data: {json.dumps({'type': 'token', 'delta': chunk.delta})}\n\n"
+                    if chunk.done:
+                        last_provider = chunk.provider or last_provider
+                        last_model = chunk.model or last_model
+                        if chunk.usage:
+                            last_usage = chunk.usage
+                final_text = "".join(streamed_parts).strip()
+            except Exception as stream_err:
+                logger.warning("True streaming synthesis failed (%s); falling back to Gemini.", stream_err)
+                try:
+                    gemini_resp = await self.gateway.chat(
+                        synth_messages,
+                        prefer_provider="gemini",
+                        temperature=0.55,
+                    )
+                    final_text = (gemini_resp.get("content") or "").strip()
+                    last_provider = gemini_resp.get("provider", "gemini")
+                    last_model = gemini_resp.get("model", "gemini-2.5-flash")
+                    last_usage = gemini_resp.get("usage") or last_usage
+                except Exception as g_err:
+                    logger.warning("Gemini synthesis fallback failed: %s", g_err)
+
+        if not final_text:
+            final_text = "I completed the action above. Let me know how you'd like to build on this next."
+
+        if not streamed_live:
+            yield f"data: {json.dumps({'type': 'token', 'delta': final_text})}\n\n"
+
+        tracer.record_generation(provider=last_provider, model=last_model, usage=last_usage)
+
+        asst_msg = ChatMessage(
+            id=uuid.uuid4(),
+            session_id=session.id,
+            user_id=user_id,
+            role="assistant",
+            content=final_text,
+            metadata_json={
+                "route": final_state.get("route", "direct"),
+                "route_reasoning": final_state.get("route_reasoning", ""),
+                "tools_used": executed_tools,
+                "cards": emitted_cards,
+                "provider": last_provider,
+                "model": last_model,
+                "usage": last_usage,
+                "streamed_live": streamed_live,
+                "trace": tracer.summary(),
+            },
+        )
+        db.add(asst_msg)
+        session.updated_at = datetime.now(timezone.utc)
+        if session.title in ("New Strategy Chat", "Strategy Session") and prompt_for_memory:
+            session.title = prompt_for_memory[:42].strip()
+        await db.commit()
+
+        if prompt_for_memory:
+            await self._dispatch_memory_extraction(user_id, prompt_for_memory, final_text)
+
+        yield f"data: {json.dumps({'type': 'done', 'message_id': str(asst_msg.id)})}\n\n"
+
+    async def run_chat_stream(
+        self,
+        db: AsyncSession,
+        user_id: uuid.UUID,
+        session_id: uuid.UUID | None,
+        prompt: str,
+        creator_context: dict[str, Any],
+        *,
+        active_connectors: list[str] | None = None,
+        require_approval: bool = False,
+    ) -> AsyncGenerator[str, None]:
+        """Run a full LangGraph multi-agent turn and stream SSE events."""
+        session = None
+        if session_id:
+            s_res = await db.execute(
+                select(ChatSession).where(ChatSession.id == session_id, ChatSession.user_id == user_id)
+            )
+            session = s_res.scalar_one_or_none()
+
+        if not session:
+            session = ChatSession(
+                id=uuid.uuid4(),
+                user_id=user_id,
+                title=prompt[:42].strip() if len(prompt) > 42 else prompt.strip() or "Strategy Session",
+            )
+            db.add(session)
+            await db.flush()
+
+        yield f"data: {json.dumps({'type': 'session', 'session_id': str(session.id)})}\n\n"
+
+        user_msg = ChatMessage(
+            id=uuid.uuid4(),
+            session_id=session.id,
+            user_id=user_id,
+            role="user",
+            content=prompt,
+        )
+        db.add(user_msg)
+        await db.flush()
+
+        # Zero-latency greeting fast-path
+        if prompt.lower().strip() in CONVERSATIONAL_GREETINGS:
+            channel_name = creator_context.get("channel_name")
+            dash_trends = creator_context.get("dashboard_trends") or []
+            top_topic = dash_trends[0].get("topic") if dash_trends else None
+            if channel_name and top_topic:
+                greeting = (
+                    f"Hey {channel_name}! Good to see you. I have your latest channel context loaded—"
+                    f"and I noticed **{top_topic}** is sitting at the top of your opportunity feed right now. "
+                    f"Want to break down an angle for that, work on a script, or check your schedule?"
+                )
+            elif channel_name:
+                greeting = (
+                    f"Hey {channel_name}! I have your channel profile and recent outliers loaded. "
+                    f"What are we building today—brainstorming your next video, tightening a hook, or planning your upload schedule?"
+                )
+            else:
+                greeting = (
+                    "Hey! What are we working on today—exploring a video idea, sharpening a title and hook, or mapping out your content schedule?"
+                )
+            yield f"data: {json.dumps({'type': 'token', 'delta': greeting})}\n\n"
+            asst_msg = ChatMessage(
+                id=uuid.uuid4(),
+                session_id=session.id,
+                user_id=user_id,
+                role="assistant",
+                content=greeting,
+                metadata_json={"tools_used": [], "route": "direct"},
+            )
+            db.add(asst_msg)
+            session.updated_at = datetime.now(timezone.utc)
+            await db.commit()
+            yield f"data: {json.dumps({'type': 'done', 'message_id': str(asst_msg.id)})}\n\n"
+            return
+
+        # Semantic memory recall (top-6 relevant facts + pinned avoid/dislike guardrails)
+        relevant_memories = await self.semantic_memory.recall_relevant(
+            db,
+            user_id,
+            query=prompt,
+            limit=6,
+            always_include_constraints=True,
+        )
+        system_prompt = self._build_system_prompt(creator_context, relevant_memories)
+
+        # Rolling 8-turn conversation history
         hist_res = await db.execute(
             select(ChatMessage)
             .where(ChatMessage.session_id == session.id, ChatMessage.id != user_msg.id)
@@ -371,207 +570,83 @@ class CopilotAgent:
 
         messages: list[dict[str, Any]] = [{"role": "system", "content": system_prompt}]
         for m in recent_history:
-            # Trim overly long historical assistant replies to preserve token budget
             hist_content = m.content if len(m.content) <= 2200 else m.content[:2200] + "\n...(trimmed)"
             messages.append({"role": m.role, "content": hist_content})
         messages.append({"role": "user", "content": prompt})
 
-        active_tools = _filter_tools_by_connectors(AGENT_TOOLS, active_connectors)
-        executed_tools_metadata = []
-
-        # 6. Autonomous Multi-Turn Agent Loop (Up to 4 rounds, max 3 tool calls)
-        final_text = ""
-        last_provider = "groq"
-        last_model = "openai/gpt-oss-120b"
-
-        for round_idx in range(4):
-            if len(executed_tools_metadata) >= 3 or round_idx >= 3:
-                messages.append({
-                    "role": "user",
-                    "content": (
-                        "Respond directly to the creator's request using the tool results above. "
-                        "Keep your response natural, accurate to the tool outputs, and tailored to their intent. "
-                        "Do not call any more tools."
-                    ),
-                })
-
-            response = await llm_router.chat(messages, tools=active_tools, temperature=0.55)
-            tool_calls = response.get("tool_calls")
-            content = (response.get("content") or "").strip()
-            last_provider = response.get("provider", "groq")
-            last_model = response.get("model", "openai/gpt-oss-120b")
-
-            if content and (not tool_calls or len(executed_tools_metadata) >= 3):
-                final_text = content
-                break
-
-            if not tool_calls:
-                final_text = content
-                break
-
-            messages.append({
-                "role": "assistant",
-                "content": response.get("content") or None,
-                "tool_calls": tool_calls,
-            })
-
-            prepared_calls: list[dict[str, Any]] = []
-            for tc in tool_calls:
-                fn = tc.get("function", {})
-                name = fn.get("name") or ""
-                call_id = tc.get("id")
-                try:
-                    args = json.loads(fn.get("arguments", "{}"))
-                except Exception:
-                    args = {}
-
-                step_label = name.replace("_", " ").title()
-                target_label = (
-                    args.get("title")
-                    or args.get("query")
-                    or args.get("niche")
-                    or args.get("trend_id_or_topic")
-                    or ("calendar" if "calendar" in name or "schedule" in name else "channel")
-                )
-                summary = (
-                    f"Scheduling '{args.get('title')}' on Google Calendar"
-                    if name == "schedule_content_milestone" and args.get("title")
-                    else f"Checking Google Calendar schedule ({args.get('days_ahead', 14)} days)"
-                    if name == "get_calendar_schedule"
-                    else f"Searching Knowledge Vault for '{args.get('query') or 'recent docs'}'"
-                    if name == "search_knowledge_vault"
-                    else f"Exporting '{args.get('title') or 'Script Brief'}' to Knowledge Vault"
-                    if name == "export_script_to_vault"
-                    else f"Saving preference '{args.get('key', '')}' to Creator Memory"
-                    if name == "remember"
-                    else f"Querying {step_label} for '{target_label}'"
-                )
-
-                prepared_calls.append({
-                    "name": name,
-                    "call_id": call_id,
-                    "args": args,
-                    "step_label": step_label,
-                    "summary": summary,
-                })
-                yield f"data: {json.dumps({'type': 'step', 'tool': name, 'label': step_label, 'summary': summary, 'status': 'running'})}\n\n"
-
-            async def _run_single_tool(pc: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], int]:
-                t_start = time.perf_counter()
-                # Use an isolated DB session when executing multiple tools in parallel
-                if len(prepared_calls) > 1:
-                    async with SessionLocal() as tool_db:
-                        res = await self.tool_registry.execute(
-                            tool_db,
-                            user_id=user_id,
-                            tool_name=pc["name"],
-                            arguments=pc["args"],
-                            creator_context=creator_context,
-                        )
-                        await tool_db.commit()
-                else:
-                    res = await self.tool_registry.execute(
-                        db,
-                        user_id=user_id,
-                        tool_name=pc["name"],
-                        arguments=pc["args"],
-                        creator_context=creator_context,
-                    )
-                dur = int((time.perf_counter() - t_start) * 1000)
-                return pc, res, dur
-
-            completed_calls = await asyncio.gather(*[_run_single_tool(pc) for pc in prepared_calls])
-
-            for pc, tool_result, duration_ms in completed_calls:
-                name = pc["name"]
-                call_id = pc["call_id"]
-                args = pc["args"]
-                step_label = pc["step_label"]
-                summary = pc["summary"]
-
-                db.add(
-                    AgentToolCallLog(
-                        id=uuid.uuid4(),
-                        user_id=user_id,
-                        session_id=session.id,
-                        tool_name=name,
-                        args_json=args,
-                        duration_ms=duration_ms,
-                        provider_model=last_model,
-                        success="error" not in tool_result,
-                    )
-                )
-
-                executed_tools_metadata.append({
-                    "tool": name,
-                    "label": step_label,
-                    "summary": summary,
-                    "duration_ms": duration_ms,
-                    "data": tool_result,
-                })
-
-                yield f"data: {json.dumps({'type': 'step', 'tool': name, 'label': step_label, 'summary': summary, 'duration_ms': duration_ms, 'status': 'done'})}\n\n"
-
-                if name == "search_trends" and tool_result.get("trends"):
-                    for tr in tool_result["trends"][:2]:
-                        yield f"data: {json.dumps({'type': 'card', 'card_type': 'trend', 'payload': tr})}\n\n"
-                elif name == "find_small_channel_outliers" and tool_result.get("outlier_videos"):
-                    for ov in tool_result["outlier_videos"][:2]:
-                        yield f"data: {json.dumps({'type': 'card', 'card_type': 'video', 'payload': ov})}\n\n"
-                elif name == "search_youtube_live" and tool_result.get("videos"):
-                    for yv in tool_result["videos"][:2]:
-                        yield f"data: {json.dumps({'type': 'card', 'card_type': 'video', 'payload': yv})}\n\n"
-                elif name == "schedule_content_milestone" and tool_result.get("scheduled") and tool_result.get("event"):
-                    yield f"data: {json.dumps({'type': 'card', 'card_type': 'calendar', 'payload': tool_result['event']})}\n\n"
-                elif name == "export_script_to_vault" and tool_result.get("exported") and tool_result.get("document"):
-                    yield f"data: {json.dumps({'type': 'card', 'card_type': 'document', 'payload': tool_result['document']})}\n\n"
-
-                messages.append({
-                    "role": "tool",
-                    "tool_call_id": call_id,
-                    "name": name,
-                    "content": _compact_tool_result_for_llm(tool_result),
-                })
-
-        if not final_text:
-            try:
-                gemini_resp = await llm_router.chat(messages, prefer_provider="gemini", temperature=0.55)
-                final_text = (gemini_resp.get("content") or "").strip()
-                last_provider = "gemini"
-                last_model = "gemini-2.5-flash"
-            except Exception as g_err:
-                logger.warning("Gemini synthesis fallback failed: %s", g_err)
-
-        if not final_text:
-            final_text = "I completed the action above. Let me know how you'd like to build on this next."
-
-        chunk_size = 4
-        words = final_text.split(" ")
-        for i in range(0, len(words), chunk_size):
-            chunk = " ".join(words[i : i + chunk_size]) + " "
-            yield f"data: {json.dumps({'type': 'token', 'delta': chunk})}\n\n"
-            await asyncio.sleep(0.015)
-
-        asst_msg = ChatMessage(
-            id=uuid.uuid4(),
-            session_id=session.id,
-            user_id=user_id,
-            role="assistant",
-            content=final_text,
-            metadata_json={
-                "tools_used": executed_tools_metadata,
-                "provider": last_provider,
-                "model": last_model,
-            },
+        tracer = AgentTraceSession(
+            trace_name="creatoriq_copilot_turn",
+            user_id=str(user_id),
+            session_id=str(session.id),
         )
-        db.add(asst_msg)
-        session.updated_at = datetime.now(timezone.utc)
-        if session.title == "New Strategy Chat" or session.title == "Strategy Session":
-            session.title = prompt[:42].strip()
-        await db.commit()
+        initial_state = {
+            "user_id": str(user_id),
+            "session_id": str(session.id),
+            "prompt": prompt,
+            "system_prompt": system_prompt,
+            "messages": messages,
+            "active_connectors": list(active_connectors or []),
+            "creator_context": creator_context,
+            "require_approval": require_approval,
+        }
 
-        # Fire silent post-turn background memory extraction (ChatGPT-style automatic personalization)
-        asyncio.create_task(self._extract_and_save_memories_bg(user_id, prompt, final_text))
+        async for frame in self._stream_graph_execution(
+            db=db,
+            user_id=user_id,
+            session=session,
+            graph_input=initial_state,
+            tracer=tracer,
+            prompt_for_memory=prompt,
+        ):
+            yield frame
 
-        yield f"data: {json.dumps({'type': 'done', 'message_id': str(asst_msg.id)})}\n\n"
-        return
+    async def resume_approval_stream(
+        self,
+        db: AsyncSession,
+        user_id: uuid.UUID,
+        session_id: uuid.UUID,
+        *,
+        approved: bool,
+        edited_arguments: dict[str, Any] | None = None,
+        note: str | None = None,
+    ) -> AsyncGenerator[str, None]:
+        """Resume a LangGraph HITL checkpoint paused at `interrupt()` and stream the outcome."""
+        s_res = await db.execute(
+            select(ChatSession).where(ChatSession.id == session_id, ChatSession.user_id == user_id)
+        )
+        session = s_res.scalar_one_or_none()
+        if not session:
+            yield f"data: {json.dumps({'type': 'token', 'delta': 'Session not found.'})}\n\n"
+            yield f"data: {json.dumps({'type': 'done'})}\n\n"
+            return
+
+        pending = await self.runtime.get_pending_interrupt(str(session.id))
+        if pending is None:
+            yield f"data: {json.dumps({'type': 'token', 'delta': 'No pending workspace action requires approval in this session.'})}\n\n"
+            yield f"data: {json.dumps({'type': 'done'})}\n\n"
+            return
+
+        yield f"data: {json.dumps({'type': 'session', 'session_id': str(session.id)})}\n\n"
+
+        tracer = AgentTraceSession(
+            trace_name="creatoriq_copilot_hitl_resume",
+            user_id=str(user_id),
+            session_id=str(session.id),
+        )
+        resume_cmd = Command(
+            resume={
+                "approved": approved,
+                "edited_arguments": edited_arguments,
+                "note": note,
+            }
+        )
+
+        async for frame in self._stream_graph_execution(
+            db=db,
+            user_id=user_id,
+            session=session,
+            graph_input=resume_cmd,
+            tracer=tracer,
+            prompt_for_memory="",
+        ):
+            yield frame

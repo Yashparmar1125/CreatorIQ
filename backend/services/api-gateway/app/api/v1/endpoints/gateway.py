@@ -87,6 +87,7 @@ async def route_all(path: str, request: Request):
             "Cache-Control": "no-cache",
             "X-Accel-Buffering": "no",
             "Connection": "keep-alive",
+            "X-Request-Id": request_id,
         }
         content_type = upstream.headers.get("content-type") or "text/event-stream"
         resp_headers["Content-Type"] = content_type
@@ -109,6 +110,9 @@ async def route_all(path: str, request: Request):
 
     # Forward headers from upstream to client
     response = Response(content=upstream.content, status_code=upstream.status_code)
+    response.headers["X-Request-Id"] = request_id
+    if upstream.headers.get("X-Process-Time-Ms"):
+        response.headers["X-Process-Time-Ms"] = upstream.headers["X-Process-Time-Ms"]
     
     # Forward common headers
     for h in ["Content-Type", "Location", "WWW-Authenticate", "Content-Disposition"]:

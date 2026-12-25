@@ -42,6 +42,7 @@ def _clean_text(text: str | None) -> str:
     cleaned = re.sub(r'#\w+', '', text)
     cleaned = re.sub(r'#', '', cleaned)
     cleaned = re.sub(r'\s+', ' ', cleaned).strip()
+    return cleaned
 _SHORTS_CONCEPTS = [
     "Hook: 'Wait till the end...' Test '{title}' with a real-time before & after comparison for {niche} viewers.",
     "POV: Trying the '{title}' trend for the very first time without watching a tutorial.",

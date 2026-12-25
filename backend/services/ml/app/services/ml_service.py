@@ -1,30 +1,42 @@
-import hashlib
+"""ML Service facade coordinating honest forecasting, offline training, and packaging scoring."""
+
+from __future__ import annotations
+
 import logging
+import time
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.evaluation_logger import log_model_evaluation
+from app.core.observability import get_request_id
 from app.repositories.ml_evaluation_repository import MlEvaluationRepository
 from app.services.forecast_engine import ForecastEngine
+from app.services.model_registry import ModelRegistry
+from app.services.model_trainer import VIRALITY_MODEL_NAME, OfflineViralityTrainer
+from app.services.packaging_scorer import evaluate_title_set, evaluate_video_idea
 
 logger = logging.getLogger(__name__)
 
 
-def _hash_score(s: str) -> float:
-    h = hashlib.sha256(s.encode("utf-8")).hexdigest()
-    return int(h[:8], 16) / 0xFFFFFFFF
-
-
 class MlService:
-    def __init__(self) -> None:
-        self.forecast_engine = ForecastEngine()
+    def __init__(self, registry: ModelRegistry | None = None) -> None:
+        self.registry = registry or ModelRegistry()
+        self.forecast_engine = ForecastEngine(registry=self.registry)
+        self.trainer = OfflineViralityTrainer(registry=self.registry)
         self.eval_repo = MlEvaluationRepository()
 
-    def health(self) -> dict:
-        return {"data": {"service": "ml", "status": "ok"}, "meta": {"request_id": "local-dev"}}
+    def health(self) -> dict[str, Any]:
+        return {
+            "data": {
+                "service": "ml",
+                "status": "ok",
+                "virality_registry": self.registry.get_status(VIRALITY_MODEL_NAME),
+            },
+            "meta": {"request_id": get_request_id()},
+        }
 
-    async def trend_forecast(self, payload: dict[str, Any], db: AsyncSession | None = None) -> dict:
+    async def trend_forecast(self, payload: dict[str, Any], db: AsyncSession | None = None) -> dict[str, Any]:
         topic = str(payload.get("topic") or "General Trend")
         trend_id = payload.get("trend_id")
         base = float(payload.get("tvs_score") or 50.0)
@@ -44,15 +56,13 @@ class MlService:
             velocity=velocity,
         )
 
-        # Extract accuracy metrics & telemetry
         metrics = forecast_data.get("metrics", {})
         accuracy = metrics.get("accuracy", {})
-        latency_ms = float(accuracy.get("latency_ms", 0.0))
+        latency_ms = float(accuracy.get("latency_ms") or 0.0)
         data_source = str(forecast_data.get("data_source", "real_history"))
-        obs_count = int(forecast_data.get("observations_count", len(history or [])))
-        model_used = str(forecast_data.get("model_used", "LightGBM_300Trees_85Features"))
+        obs_count = int(forecast_data.get("observations_count", 0))
+        model_used = str(forecast_data.get("model_used", "HoltDampedTrend_Conformal"))
 
-        # Tier 1: Log structured event to rotating JSONL file
         try:
             log_model_evaluation(
                 model_name=model_used,
@@ -68,7 +78,6 @@ class MlService:
         except Exception as exc:
             logger.warning("Could not write to evaluation JSONL log: %s", exc)
 
-        # Tier 2: Persist evaluation record to PostgreSQL (non-blocking)
         if db is not None:
             try:
                 await self.eval_repo.save_evaluation(
@@ -82,7 +91,7 @@ class MlService:
                     mape=accuracy.get("mape_pct"),
                     r2_score=accuracy.get("r2_score"),
                     ci_coverage_pct=accuracy.get("ci_coverage_pct"),
-                    fit_quality=accuracy.get("fit_quality", "moderate"),
+                    fit_quality=accuracy.get("fit_quality", "insufficient_data"),
                     latency_ms=latency_ms,
                     observations_count=obs_count,
                     data_source=data_source,
@@ -94,57 +103,100 @@ class MlService:
 
         return {
             "data": forecast_data,
-            "meta": {"request_id": "ml-lightgbm"},
+            "meta": {"request_id": get_request_id()},
         }
 
-    def score_idea(self, payload: dict[str, Any]) -> dict:
+    async def trigger_offline_training(
+        self,
+        db: AsyncSession | None,
+        *,
+        horizon_days: int = 7,
+    ) -> dict[str, Any]:
+        """Trigger leakage-free offline training from PostgreSQL longitudinal history."""
+        if db is None:
+            return {
+                "data": {"trained": False, "reason": "database_unavailable"},
+                "meta": {"request_id": get_request_id()},
+            }
+        result = await self.trainer.train_from_db(db, horizon_days=horizon_days)
+        return {
+            "data": result,
+            "meta": {"request_id": get_request_id()},
+        }
+
+    def get_registry_status(self) -> dict[str, Any]:
+        return {
+            "data": {
+                "virality_model": self.registry.get_status(VIRALITY_MODEL_NAME),
+                "time_series_engine": {
+                    "engine": "HoltDampedTrend_Conformal",
+                    "min_observations": 7,
+                    "seasonal_threshold_observations": 14,
+                    "per_request_training": False,
+                },
+                "packaging_scorer": "packaging_feature_scorer_v1",
+            },
+            "meta": {"request_id": get_request_id()},
+        }
+
+    def score_idea(self, payload: dict[str, Any]) -> dict[str, Any]:
+        t0 = time.perf_counter()
         topic = str(payload.get("topic") or "")
-        perf = 50.0 + _hash_score(topic + "idea") * 50.0
-        score_val = round(perf, 2)
+        ideas = payload.get("ideas")
+        result = evaluate_video_idea(topic=topic, ideas=ideas)
+        latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
         try:
             log_model_evaluation(
-                model_name="Idea_Evaluator",
+                model_name="Packaging_Idea_Evaluator_v1",
                 topic=topic,
                 entity_type="idea",
-                accuracy_metrics={"score": score_val},
-                latency_ms=2.0,
-                data_source="rule_engine",
+                accuracy_metrics={"score": result["performance_score"]},
+                latency_ms=latency_ms,
+                data_source="feature_extractor",
                 status="success",
             )
         except Exception:
             pass
 
-        return {"data": {"performance_score": score_val}, "meta": {"request_id": "local-dev"}}
+        return {"data": result, "meta": {"request_id": get_request_id()}}
 
-    def score_title_ctr(self, payload: dict[str, Any]) -> dict:
+    def score_title_ctr(self, payload: dict[str, Any]) -> dict[str, Any]:
+        t0 = time.perf_counter()
         titles = payload.get("titles") or []
-        key = "|".join(str(t) for t in titles) if titles else "empty"
-        ctr = 0.02 + _hash_score(key) * 0.08
-        ctr_val = round(ctr, 4)
+        topic = str(payload.get("topic") or "")
+        result = evaluate_title_set(titles=titles, topic=topic)
+        latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
         try:
             log_model_evaluation(
-                model_name="Title_CTR_Predictor",
-                topic=titles[0] if titles else "Untitled",
+                model_name="Packaging_Title_CTR_Evaluator_v1",
+                topic=titles[0] if titles else topic or "Untitled",
                 entity_type="title",
-                accuracy_metrics={"predicted_ctr": ctr_val},
-                latency_ms=2.0,
-                data_source="feature_scorer",
+                accuracy_metrics={"predicted_ctr": result["predicted_ctr"]},
+                latency_ms=latency_ms,
+                data_source="feature_extractor",
                 status="success",
             )
         except Exception:
             pass
 
-        return {"data": {"predicted_ctr": ctr_val}, "meta": {"request_id": "local-dev"}}
+        return {"data": result, "meta": {"request_id": get_request_id()}}
 
-    async def get_evaluations_summary(self, db: AsyncSession | None = None) -> dict:
+    async def get_evaluations_summary(self, db: AsyncSession | None = None) -> dict[str, Any]:
         summary = await self.eval_repo.get_summary(db)
-        return {"data": summary, "meta": {"request_id": "ml-evaluations-summary"}}
+        return {"data": summary, "meta": {"request_id": get_request_id()}}
 
-    async def get_recent_evaluations(self, db: AsyncSession | None = None, limit: int = 50) -> dict:
+    async def get_recent_evaluations(self, db: AsyncSession | None = None, limit: int = 50) -> dict[str, Any]:
         records = await self.eval_repo.get_recent_evaluations(db, limit=limit)
-        return {"data": records, "meta": {"request_id": "ml-evaluations-recent", "count": len(records)}}
+        return {"data": records, "meta": {"request_id": get_request_id(), "count": len(records)}}
 
-    def internal_health(self) -> dict:
-        return {"data": {"service": "ml", "internal_status": "ok"}, "meta": {"request_id": "local-dev"}}
+    def internal_health(self) -> dict[str, Any]:
+        return {
+            "data": {
+                "service": "ml",
+                "internal_status": "ok",
+                "virality_registry": self.registry.get_status(VIRALITY_MODEL_NAME),
+            },
+            "meta": {"request_id": get_request_id()},
+        }

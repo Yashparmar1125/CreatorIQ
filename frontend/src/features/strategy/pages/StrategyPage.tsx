@@ -11,6 +11,7 @@ import { useStrategyStore, type AgentStep, type AgentCard } from '../../../store
 import { useAuthStore } from '../../../stores/useAuthStore';
 import { TopicStrategyCard, type TopicStrategyItem } from '../components/TopicStrategyCard';
 import { ScriptStudioModal } from '../components/ScriptStudioModal';
+import { HitlApprovalCard } from '../components/HitlApprovalCard';
 import { parseStrategyTopics } from '../utils/parseStrategyTopics';
 import { ALL_CONNECTORS } from '../../../lib/connectors';
 import { BrandLogo } from '../../../components/brand/BrandLogo';
@@ -30,8 +31,16 @@ import {
   Calendar,
   FileText,
   Loader2,
+  ShieldCheck,
   X,
 } from 'lucide-react';
+
+const SPECIALIST_BADGES: Record<string, { label: string; className: string }> = {
+  research: { label: 'Signal Researcher', className: 'border-[#D9CEF5] bg-[#F1ECFF] text-[#4A2E8F]' },
+  analyst: { label: 'Channel Analyst', className: 'border-[#B8EED8] bg-[#E8FBF4] text-[#0F5C43]' },
+  producer: { label: 'Executive Producer', className: 'border-[#F2C6D8] bg-[#FFF0F6] text-[#8F2453]' },
+  operator: { label: 'Workspace Operator', className: 'border-[#E5E0E8] bg-[#FBFAF8] text-[#625D68]' },
+};
 
 /* ── Unified Claude-Style Inline Reasoning Pill ─────────────────────────── */
 const ResearchStepsAccordion: React.FC<{ steps: AgentStep[]; isStreaming?: boolean }> = ({
@@ -508,6 +517,10 @@ export const StrategyPage: React.FC = () => {
     error,
     attachedTrendContext,
     setAttachedTrendContext,
+    requireApproval,
+    setRequireApproval,
+    pendingApproval,
+    submitApproval,
   } = useStrategyStore();
 
   const [inputPrompt, setInputPrompt] = useState('');
@@ -984,13 +997,36 @@ export const StrategyPage: React.FC = () => {
                       ? getFollowUpSuggestions(cleanContent)
                       : [];
 
+                  const routeKey = m.metadata?.route;
+                  const routeBadge = routeKey ? SPECIALIST_BADGES[routeKey] : null;
+
                   return (
                     <div key={m.id} className="space-y-3">
-                      {/* Unified Inline Reasoning Pill (Steps or Thinking state) */}
-                      <ResearchStepsAccordion
-                        steps={steps}
-                        isStreaming={isLastAssistant && isSending && !cleanContent}
-                      />
+                      <div className="flex flex-wrap items-center gap-2">
+                        {routeBadge && (
+                          <span
+                            title={m.metadata?.route_reasoning || undefined}
+                            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-bold tracking-wide ${routeBadge.className}`}
+                          >
+                            {routeBadge.label}
+                          </span>
+                        )}
+                        {/* Unified Inline Reasoning Pill (Steps or Thinking state) */}
+                        <ResearchStepsAccordion
+                          steps={steps}
+                          isStreaming={isLastAssistant && isSending && !cleanContent}
+                        />
+                      </div>
+
+                      {/* LangGraph HITL Approval Card (when paused before Calendar/Docs/Notion writes) */}
+                      {isLastAssistant && pendingApproval && (
+                        <HitlApprovalCard
+                          approval={pendingApproval}
+                          isBusy={isSending}
+                          onApprove={(edited) => void submitApproval(true, edited)}
+                          onDecline={() => void submitApproval(false, undefined, 'Cancelled by creator')}
+                        />
+                      )}
 
                       {/* Interactive Cards (Calendar Event, Trend, Video) */}
                       {cards.length > 0 && <InteractiveCardsList cards={cards} />}
@@ -1234,6 +1270,21 @@ export const StrategyPage: React.FC = () => {
                     <ChevronDown
                       className={`h-3 w-3 transition-transform ${showConnectorsMenu ? 'rotate-180' : ''}`}
                     />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setRequireApproval(!requireApproval)}
+                    aria-pressed={requireApproval}
+                    title="Ask for confirmation before booking Google Calendar events or exporting to Docs/Notion"
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
+                      requireApproval
+                        ? 'border-[#B8EED8] bg-[#E8FBF4] text-[#0F5C43]'
+                        : 'border-[#E5E0E8] bg-[#FBFAF8] text-[#77717F] hover:text-[#171717]'
+                    }`}
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Confirm writes</span>
                   </button>
                 </div>
 

@@ -62,13 +62,9 @@ TONE_UI_MAP: dict[str, str] = {
 
 
 def classify_maturity(*, video_count: int, subscriber_count: int, view_count: int) -> ProfileMaturity:
-    if subscriber_count >= 10_000:
+    if subscriber_count >= 10_000 or (video_count >= 20 and view_count >= 10_000):
         return ProfileMaturity.established
-    if subscriber_count >= 1_000:
-        return ProfileMaturity.emerging
-    if video_count >= 20 and view_count >= 10_000:
-        return ProfileMaturity.established
-    if video_count >= 1 or view_count >= 100:
+    if subscriber_count >= 1_000 or (video_count >= 1 and (view_count >= 100 or subscriber_count >= 100)):
         return ProfileMaturity.emerging
     return ProfileMaturity.new
 

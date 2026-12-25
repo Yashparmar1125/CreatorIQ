@@ -53,18 +53,11 @@ YOUTUBE_CHANNELS_URL = "https://www.googleapis.com/youtube/v3/channels"
 
 
 def is_english(title: str, description: str) -> bool:
-    """Detect whether video title and description are in English."""
-    text = f"{title} {description}".strip()
-    if not text:
-        return False
-    try:
-        from langdetect import detect
+    """Multilingual content gate (English, Hinglish, Hindi, and configured global creator scripts)."""
+    from app.services.quality_filters import is_supported_language_title
 
-        return detect(text) == "en"
-    except Exception:
-        # Fallback ASCII ratio check if langdetect fails on short strings
-        ascii_chars = sum(1 for c in text if ord(c) < 128)
-        return (ascii_chars / max(1, len(text))) > 0.85
+    text = f"{title} {description}".strip()
+    return is_supported_language_title(text)
 
 
 def parse_iso_duration(duration_str: str) -> int:

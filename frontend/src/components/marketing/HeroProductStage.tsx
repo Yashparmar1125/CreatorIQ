@@ -8,23 +8,11 @@ import {
   useTransform,
 } from 'framer-motion';
 import {
-  ArrowRight,
   Calendar,
   Check,
-  ChevronDown,
-  ExternalLink,
   FileText,
   Loader2,
-  Play,
-  Plus,
-  RotateCcw,
 } from 'lucide-react';
-import {
-  GoogleCalendarLogo,
-  GoogleDriveLogo,
-  NotionLogo,
-  YouTubeLogo,
-} from '../brand/ConnectorIcons';
 import { EditorialThumbnail, type EditorialThumbKind } from './EditorialThumbnails';
 import { EASE_PAPER, SPRING_PILL } from './motionTokens';
 import { cn } from '../../lib/utils';
@@ -60,9 +48,9 @@ const SCENARIOS: Scenario[] = [
     prompt: 'What should I publish in the next 14 days?',
     steps: [
       { label: 'Channel context', detail: 'Recent uploads, retention & saved topics' },
-      { label: 'Trends radar', detail: 'Personal finance concepts rising this week' },
-      { label: 'Outlier scan', detail: 'Small channels beating their usual views by 2σ' },
-      { label: '90-day trajectory', detail: 'LightGBM range & peak timing check' },
+      { label: 'Trends radar', detail: 'Personal finance topics rising this week' },
+      { label: 'Breakout scan', detail: 'Small channels beating their usual views' },
+      { label: '90-day estimate', detail: 'Projected demand & range check' },
     ],
     reply:
       'One topic clears the bar for the next two weeks — smaller channels are getting steady search views with practical walkthroughs:',
@@ -204,12 +192,12 @@ export const HeroProductStage: React.FC = () => {
     damping: 24,
     mass: 0.45,
   });
-  const stageScale = useTransform(smoothScroll, [0, 1], [0.84, 1]);
-  const stageY = useTransform(smoothScroll, [0, 1], [54, 0]);
-  const stageRotateX = useTransform(smoothScroll, [0, 1], [15, 0]);
+  const stageScale = useTransform(smoothScroll, [0, 1], [0.92, 1]);
+  const stageY = useTransform(smoothScroll, [0, 1], [32, 0]);
+  const stageRotateX = useTransform(smoothScroll, [0, 1], [8, 0]);
   const [activeTab, setActiveTab] = useState<StageTab>('copilot');
   const [scenarioIdx, setScenarioIdx] = useState(0);
-  const [progress, setProgress] = useState(0);
+  const [progress, setProgress] = useState(SCENARIOS[0].steps.length + 2);
 
   const scenario = SCENARIOS[scenarioIdx];
   const totalSteps = scenario.steps.length + 2;
@@ -310,132 +298,57 @@ export const HeroProductStage: React.FC = () => {
             transition={{ duration: 0.22, ease: EASE_PAPER }}
             className="grid grid-cols-1 lg:grid-cols-12"
           >
-            <div className="border-b border-[#ECE6F0] bg-[#FBFAF8] p-5 sm:p-6 lg:col-span-5 lg:border-b-0 lg:border-r">
+            <div className="flex flex-col justify-center border-b border-[#ECE6F0] bg-[#FBFAF8] p-5 sm:p-6 lg:col-span-4 lg:border-b-0 lg:border-r">
               <p className="text-[15px] font-bold text-[#171717]">
-                What do you want to plan, <span className="text-[#4A2E8F]">Asha</span>?
+                Ask what to film next
+              </p>
+              <p className="mt-1 text-xs text-[#625D68]">
+                Pick a sample question to see the brief.
               </p>
 
-              {/* Exact .app-field style from DashboardPage */}
-              <div className="mt-3 rounded-2xl border-[1.5px] border-[#181719] bg-white p-4 shadow-[4px_4px_0_#B197FC]">
-                <p className="min-h-[48px] text-sm leading-relaxed text-[#171717]">
-                  {scenario.prompt}
-                </p>
-                <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#EFEBF2] pt-3">
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[#E5E0E8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#625D68]">
-                    <Plus size={12} aria-hidden="true" />
-                    4 connected
-                    <ChevronDown size={11} aria-hidden="true" />
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setProgress(0)}
-                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#181719] bg-[#FF98C1] px-3.5 text-xs font-bold text-[#171717] transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6]"
-                  >
-                    {stillRunning ? 'Running…' : 'Research'}
-                    <ArrowRight size={13} aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Connected tools icons row */}
-              <div className="mt-3.5 flex flex-wrap items-center gap-2">
-                {[
-                  { Icon: YouTubeLogo, name: 'YouTube' },
-                  { Icon: GoogleCalendarLogo, name: 'Calendar' },
-                  { Icon: GoogleDriveLogo, name: 'Docs' },
-                  { Icon: NotionLogo, name: 'Notion' },
-                ].map(({ Icon, name }) => (
-                  <span
-                    key={name}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E0E8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#3F3A45]"
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    {name}
-                  </span>
-                ))}
-              </div>
-
-              <div className="mt-6">
-                <p className="text-xs font-bold text-[#6B6573]">Try another question</p>
-                <div className="mt-2 flex flex-col gap-2">
-                  {SCENARIOS.map((s, idx) => {
-                    const selected = idx === scenarioIdx;
-                    return (
-                      <button
-                        key={s.prompt}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => pickScenario(idx)}
-                        className={cn(
-                          'cursor-pointer rounded-xl border px-3.5 py-2.5 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6]',
-                          selected
-                            ? 'border-[#181719] bg-[#F1ECFF] text-[#171717]'
-                            : 'border-[#E5E0E8] bg-white text-[#575161] hover:border-[#C9BCF0] hover:text-[#171717]'
-                        )}
-                      >
-                        {s.prompt}
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="mt-4 flex flex-col gap-2">
+                {SCENARIOS.map((s, idx) => {
+                  const selected = idx === scenarioIdx;
+                  return (
+                    <button
+                      key={s.prompt}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => pickScenario(idx)}
+                      className={cn(
+                        'cursor-pointer rounded-xl border px-3.5 py-3 text-left text-[13px] font-semibold leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6]',
+                        selected
+                          ? 'border-[1.5px] border-[#181719] bg-[#F1ECFF] text-[#171717] shadow-[3px_3px_0_#D9CEF5]'
+                          : 'border-[#E5E0E8] bg-white text-[#575161] hover:border-[#C9BCF0] hover:text-[#171717]'
+                      )}
+                    >
+                      {s.prompt}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            <div className="flex min-h-[460px] flex-col gap-3.5 bg-white p-5 sm:p-6 lg:col-span-7" aria-live="polite">
-              {/* Prompt bubble */}
-              <div className="flex items-start justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => setProgress(0)}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#E5E0E8] bg-[#FBFAF8] px-2.5 py-1 text-[11px] font-semibold text-[#625D68] transition-colors hover:border-[#181719] hover:text-[#171717] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6]"
-                >
-                  <RotateCcw size={11} aria-hidden="true" />
-                  Replay
-                </button>
-                <div className="max-w-[80%] rounded-2xl rounded-tr-sm bg-[#F1ECFF] px-3.5 py-2 text-[13px] font-medium text-[#171717]">
-                  {scenario.prompt}
-                </div>
+            <div className="flex min-h-[340px] flex-col gap-4 bg-white p-5 sm:p-6 lg:col-span-8" aria-live="polite">
+              {/* Single compact inline source-check bar */}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-[#FBFAF8] px-3.5 py-2 text-xs text-[#575161]">
+                {stillRunning ? (
+                  <>
+                    <Loader2 size={13} className="shrink-0 animate-spin text-[#4A2E8F] motion-reduce:animate-none" aria-hidden="true" />
+                    <span className="font-semibold text-[#171717]">{scenario.steps[doneCount]?.detail}</span>
+                  </>
+                ) : (
+                  <>
+                    <Check size={13} className="shrink-0 text-[#167A59]" aria-hidden="true" />
+                    <span className="font-semibold text-[#171717]">Checked:</span>
+                    <span>
+                      {scenario.steps.map((step) => step.label).join(' · ')}
+                    </span>
+                  </>
+                )}
               </div>
 
-              {/* Research tool receipts */}
-              <div className="rounded-xl border border-[#E5E0E8] bg-[#FBFAF8] p-3.5">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#171717]">
-                  {stillRunning ? (
-                    <>
-                      <Loader2 size={14} className="animate-spin text-[#4A2E8F] motion-reduce:animate-none" aria-hidden="true" />
-                      <span>{scenario.steps[doneCount]?.detail}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Check size={14} className="text-[#167A59]" aria-hidden="true" />
-                      <span>Checked 4 sources side by side</span>
-                    </>
-                  )}
-                </div>
-                <div className="mt-2.5 grid grid-cols-1 gap-1.5 border-t border-[#ECE6F0] pt-2.5 sm:grid-cols-2">
-                  {scenario.steps.map((step, idx) => {
-                    const done = idx < doneCount;
-                    return (
-                      <div
-                        key={`${scenarioIdx}-${step.label}`}
-                        className={cn(
-                          'flex items-center gap-2 rounded-lg px-2 py-1 text-[11px] transition-opacity duration-200',
-                          done ? 'bg-white text-[#171717]' : 'text-[#77717F] opacity-55'
-                        )}
-                      >
-                        {done ? (
-                          <Check size={12} className="shrink-0 text-[#167A59]" aria-hidden="true" />
-                        ) : (
-                          <span className="h-2 w-2 shrink-0 rounded-full bg-[#D9D2E0]" aria-hidden="true" />
-                        )}
-                        <span className="font-semibold">{step.label}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Grounded recommendation with REAL photo thumbnail */}
+              {/* Grounded recommendation with clean unobstructed artwork */}
               {showAnswer && (
                 <motion.div
                   key={`reply-${scenarioIdx}`}
@@ -444,16 +357,13 @@ export const HeroProductStage: React.FC = () => {
                   transition={{ duration: 0.25 }}
                   className="space-y-3"
                 >
-                  <p className="text-[13px] leading-relaxed text-[#3F3A45]">{scenario.reply}</p>
+                  <p className="text-[13.5px] leading-relaxed text-[#3F3A45]">{scenario.reply}</p>
 
-                  <div className="group grid grid-cols-1 gap-3.5 rounded-2xl border-[1.5px] border-[#181719] bg-white p-3 sm:grid-cols-12 sm:p-3.5">
-                    <div className="relative aspect-video overflow-hidden rounded-xl border border-[#181719]/20 sm:col-span-5">
+                  <div className="group grid grid-cols-1 items-center gap-4 rounded-2xl border border-[#E5E0E8] bg-[#FBFAF8]/50 p-3.5 sm:grid-cols-12">
+                    <div className="relative aspect-video overflow-hidden rounded-xl border border-[#E5E0E8] sm:col-span-5">
                       <EditorialThumbnail kind={scenario.video.thumb} className="h-full w-full" />
                       <span className="absolute bottom-1.5 right-1.5 rounded bg-[#181719]/85 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
                         {scenario.video.duration}
-                      </span>
-                      <span className="absolute left-1/2 top-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#171717] shadow-sm">
-                        <Play size={13} className="ml-0.5 fill-current" aria-hidden="true" />
                       </span>
                     </div>
 
@@ -507,8 +417,10 @@ export const HeroProductStage: React.FC = () => {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.25 }}
                   className={cn(
-                    'mt-auto flex items-center justify-between gap-3 rounded-xl border-[1.5px] border-[#181719] p-3',
-                    scenario.exportCard.kind === 'calendar' ? 'bg-[#EBFDF6]' : 'bg-[#F6F3FF]'
+                    'mt-auto flex items-center justify-between gap-3 rounded-xl border p-3',
+                    scenario.exportCard.kind === 'calendar'
+                      ? 'border-[#CBEEDF] bg-[#EBFDF6]'
+                      : 'border-[#DDD2F2] bg-[#F6F3FF]'
                   )}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -528,9 +440,8 @@ export const HeroProductStage: React.FC = () => {
                       </p>
                     </div>
                   </div>
-                  <span className="hidden shrink-0 items-center gap-1 rounded-lg border border-[#181719] bg-white px-2.5 py-1 text-[11px] font-bold text-[#171717] sm:inline-flex">
-                    Open
-                    <ExternalLink size={11} aria-hidden="true" />
+                  <span className="hidden shrink-0 items-center rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#17453A] sm:inline-flex">
+                    Saved
                   </span>
                 </motion.div>
               )}

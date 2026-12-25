@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { ConnectorPopover } from '../components/ConnectorPopover';
 import { YouTubeConnectModal } from '../components/YouTubeConnectModal';
+import { ProactiveBriefsPanel } from '../components/ProactiveBriefsPanel';
 
 /** Prompt starters — they only fill the composer, the creator edits before sending. */
 const SUGGESTED_PROMPTS = [
@@ -347,6 +348,9 @@ export const DashboardPage: React.FC = () => {
           </div>
         )}
       </section>
+
+      {/* Proactive Weekly Briefs & Closed-Loop Alerts */}
+      <ProactiveBriefsPanel />
 
       {/* YouTube Channel OAuth Connection Dialog */}
       <YouTubeConnectModal

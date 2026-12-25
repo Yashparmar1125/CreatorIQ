@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { api } from '../lib/api';
-import { SSE_CHAT_URL } from '../lib/config';
+import { SSE_APPROVE_URL, SSE_CHAT_URL } from '../lib/config';
 
 export interface AgentStep {
   tool: string;
@@ -15,16 +15,30 @@ export interface AgentCard {
   payload: any;
 }
 
+export interface PendingApproval {
+  action_id: string;
+  thread_id: string;
+  tool: string;
+  label: string;
+  summary: string;
+  arguments: Record<string, any>;
+  connector?: string | null;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
   metadata?: {
+    route?: string;
+    route_reasoning?: string;
     steps?: AgentStep[];
     cards?: AgentCard[];
     tools_used?: any[];
     provider?: string;
     model?: string;
+    awaiting_approval?: boolean;
+    approval?: PendingApproval | null;
   };
   created_at: string;
 }
@@ -54,6 +68,11 @@ interface StrategyState {
   toggleConnector: (connector: string) => void;
   setConnectors: (connectors: string[]) => void;
 
+  // Phase 2 HITL safety gate toggle & live paused approval
+  requireApproval: boolean;
+  setRequireApproval: (val: boolean) => void;
+  pendingApproval: PendingApproval | null;
+
   // Attached trend context from TrendDetailPage
   attachedTrendContext: Record<string, any> | null;
   setAttachedTrendContext: (ctx: Record<string, any> | null) => void;
@@ -67,7 +86,53 @@ interface StrategyState {
     sessionId?: string,
     trendContext?: Record<string, any> | null
   ) => Promise<string | undefined>;
+  submitApproval: (
+    approved: boolean,
+    editedArguments?: Record<string, any>,
+    note?: string
+  ) => Promise<void>;
   clearCurrentSession: () => void;
+}
+
+async function fetchWithRefresh(url: string, reqBody: string): Promise<Response> {
+  let token = localStorage.getItem('ciq_access_token');
+  let response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: reqBody,
+  });
+
+  if (response.status === 401) {
+    const refresh = localStorage.getItem('ciq_refresh_token');
+    if (refresh) {
+      try {
+        const refreshRes = await api.post('/auth/token/refresh', { refresh_token: refresh });
+        const newAccess = refreshRes.data?.data?.access_token;
+        const newRefresh = refreshRes.data?.data?.refresh_token;
+        if (newAccess && newRefresh) {
+          localStorage.setItem('ciq_access_token', newAccess);
+          localStorage.setItem('ciq_refresh_token', newRefresh);
+          token = newAccess;
+          response = await fetch(url, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'text/event-stream',
+              Authorization: `Bearer ${token}`,
+            },
+            body: reqBody,
+          });
+        }
+      } catch {
+        // Fall through
+      }
+    }
+  }
+  return response;
 }
 
 export const useStrategyStore = create<StrategyState>((set, get) => ({
@@ -78,10 +143,13 @@ export const useStrategyStore = create<StrategyState>((set, get) => ({
   isLoadingMessages: false,
   isSending: false,
   error: null,
-  // Connectors are opt-in: a plain chat message must not trigger live lookups.
   connectedConnectors: ['web'],
   activeConnectors: ['web'],
+  requireApproval: true,
+  pendingApproval: null,
   attachedTrendContext: null,
+
+  setRequireApproval: (val) => set({ requireApproval: val }),
 
   setAttachedTrendContext: (ctx) => {
     set({ attachedTrendContext: ctx });
@@ -135,35 +203,44 @@ export const useStrategyStore = create<StrategyState>((set, get) => ({
   },
 
   selectSession: async (sessionId: string) => {
-    set({ currentSessionId: sessionId, isLoadingMessages: true, error: null });
+    set({ currentSessionId: sessionId, isLoadingMessages: true, error: null, pendingApproval: null });
     try {
-      const { data } = await api.get(`/strategy/sessions/${sessionId}`);
-      const rawMessages: any[] = data.data || [];
+      const [msgRes, pendingRes] = await Promise.all([
+        api.get(`/strategy/sessions/${sessionId}`),
+        api.get(`/strategy/sessions/${sessionId}/pending-approval`).catch(() => ({ data: { data: null } })),
+      ]);
+      const rawMessages: any[] = msgRes.data.data || [];
       const messages: ChatMessage[] = rawMessages.map((m) => {
-        // The API returns the message metadata under `metadata`
-        // (see backend strategy_service.get_session_messages).
         const meta = m.metadata ?? m.metadata_json ?? {};
         return {
           id: m.id,
           role: m.role,
           content: m.content || '',
           metadata: {
-            steps: meta.tools_used?.map((t: any) => ({
-              tool: t.tool || 'tool',
-              label: t.label || 'Research Step',
-              summary: t.summary || 'Queried live intelligence',
-              status: 'done' as const,
-              duration_ms: t.duration_ms || 0,
-            })) || [],
+            route: meta.route,
+            route_reasoning: meta.route_reasoning,
+            steps:
+              meta.tools_used?.map((t: any) => ({
+                tool: t.tool || 'tool',
+                label: t.label || 'Research Step',
+                summary: t.summary || 'Queried live intelligence',
+                status: 'done' as const,
+                duration_ms: t.duration_ms || 0,
+              })) || [],
             cards: meta.cards || [],
             tools_used: meta.tools_used || [],
             provider: meta.provider,
             model: meta.model,
+            awaiting_approval: Boolean(meta.awaiting_approval),
+            approval: meta.approval || null,
           },
           created_at: m.created_at,
         };
       });
-      set({ messages, isLoadingMessages: false });
+      const pendingPayload = pendingRes.data?.data?.has_pending_approval
+        ? (pendingRes.data.data.approval as PendingApproval)
+        : null;
+      set({ messages, isLoadingMessages: false, pendingApproval: pendingPayload });
     } catch (e: any) {
       set({ isLoadingMessages: false, error: e.response?.data?.error?.message || 'Failed to load messages' });
     }
@@ -177,11 +254,12 @@ export const useStrategyStore = create<StrategyState>((set, get) => ({
         sessions: [newSession, ...state.sessions],
         currentSessionId: newSession.id,
         messages: [],
+        pendingApproval: null,
       }));
       return newSession.id;
     } catch {
       const fallbackId = `temp-${Date.now()}`;
-      set({ currentSessionId: null, messages: [] });
+      set({ currentSessionId: null, messages: [], pendingApproval: null });
       return fallbackId;
     }
   },
@@ -194,8 +272,9 @@ export const useStrategyStore = create<StrategyState>((set, get) => ({
         const isCurrent = state.currentSessionId === sessionId;
         return {
           sessions: remaining,
-          currentSessionId: isCurrent ? (remaining[0]?.id || null) : state.currentSessionId,
+          currentSessionId: isCurrent ? remaining[0]?.id || null : state.currentSessionId,
           messages: isCurrent ? [] : state.messages,
+          pendingApproval: isCurrent ? null : state.pendingApproval,
         };
       });
       if (get().currentSessionId) {
@@ -238,64 +317,26 @@ export const useStrategyStore = create<StrategyState>((set, get) => ({
       messages: [...state.messages, tempUserMsg, tempAssistantMsg],
       isSending: true,
       error: null,
+      pendingApproval: null,
     }));
 
     try {
-      let token = localStorage.getItem('ciq_access_token');
-      const streamUrl = SSE_CHAT_URL;
       const reqBody = JSON.stringify({
         prompt: trimmed,
         session_id: targetSessionId || undefined,
         active_connectors: get().activeConnectors,
         trend_context: activeTrendCtx || undefined,
+        require_approval: get().requireApproval,
       });
 
-      let response = await fetch(streamUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'text/event-stream',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: reqBody,
-      });
-
-      if (response.status === 401) {
-        const refresh = localStorage.getItem('ciq_refresh_token');
-        if (refresh) {
-          try {
-            const refreshRes = await api.post('/auth/token/refresh', { refresh_token: refresh });
-            const newAccess = refreshRes.data?.data?.access_token;
-            const newRefresh = refreshRes.data?.data?.refresh_token;
-            if (newAccess && newRefresh) {
-              localStorage.setItem('ciq_access_token', newAccess);
-              localStorage.setItem('ciq_refresh_token', newRefresh);
-              token = newAccess;
-              response = await fetch(streamUrl, {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'Accept': 'text/event-stream',
-                  Authorization: `Bearer ${token}`,
-                },
-                body: reqBody,
-              });
-            }
-          } catch {
-            // Fall through to error handling below
-          }
-        }
-      }
-
+      const response = await fetchWithRefresh(SSE_CHAT_URL, reqBody);
       if (!response.ok) {
         const errJson = await response.json().catch(() => ({}));
         throw new Error(errJson?.detail?.message || errJson?.error?.message || `HTTP ${response.status}`);
       }
 
       const reader = response.body?.getReader();
-      if (!reader) {
-        throw new Error('No readable stream available from server.');
-      }
+      if (!reader) throw new Error('No readable stream available from server.');
 
       const decoder = new TextDecoder();
       let buffer = '';
@@ -324,11 +365,48 @@ export const useStrategyStore = create<StrategyState>((set, get) => ({
                 const exists = state.sessions.some((s) => s.id === ev.session_id);
                 const updatedSessions = exists
                   ? state.sessions
-                  : [{ id: ev.session_id, title: trimmed.slice(0, 40), created_at: new Date().toISOString(), updated_at: new Date().toISOString() }, ...state.sessions];
-                return {
-                  currentSessionId: ev.session_id,
-                  sessions: updatedSessions,
-                };
+                  : [
+                      {
+                        id: ev.session_id,
+                        title: trimmed.slice(0, 40),
+                        created_at: new Date().toISOString(),
+                        updated_at: new Date().toISOString(),
+                      },
+                      ...state.sessions,
+                    ];
+                return { currentSessionId: ev.session_id, sessions: updatedSessions };
+              });
+            } else if (ev.type === 'agent_route') {
+              set((state) => {
+                const msgs = [...state.messages];
+                const lastIdx = msgs.length - 1;
+                if (lastIdx >= 0 && msgs[lastIdx].role === 'assistant') {
+                  msgs[lastIdx] = {
+                    ...msgs[lastIdx],
+                    metadata: {
+                      ...msgs[lastIdx].metadata,
+                      route: ev.route,
+                      route_reasoning: ev.reasoning,
+                    },
+                  };
+                }
+                return { messages: msgs };
+              });
+            } else if (ev.type === 'approval_required' && ev.approval) {
+              set((state) => {
+                const msgs = [...state.messages];
+                const lastIdx = msgs.length - 1;
+                if (lastIdx >= 0 && msgs[lastIdx].role === 'assistant') {
+                  msgs[lastIdx] = {
+                    ...msgs[lastIdx],
+                    metadata: {
+                      ...msgs[lastIdx].metadata,
+                      awaiting_approval: true,
+                      approval: ev.approval,
+                    },
+                  };
+                }
+                return { messages: msgs, pendingApproval: ev.approval };
               });
             } else if (ev.type === 'step') {
               set((state) => {
@@ -337,26 +415,24 @@ export const useStrategyStore = create<StrategyState>((set, get) => ({
                 if (lastIdx >= 0 && msgs[lastIdx].role === 'assistant') {
                   const existingSteps = msgs[lastIdx].metadata?.steps || [];
                   const stepIdx = existingSteps.findIndex((s) => s.tool === ev.tool && s.summary === ev.summary);
-                  let updatedSteps: AgentStep[];
-                  if (stepIdx >= 0) {
-                    updatedSteps = existingSteps.map((s, idx) =>
-                      idx === stepIdx ? { ...s, status: ev.status, duration_ms: ev.duration_ms } : s
-                    );
-                  } else {
-                    updatedSteps = [...existingSteps, {
-                      tool: ev.tool,
-                      label: ev.label,
-                      summary: ev.summary,
-                      status: ev.status,
-                      duration_ms: ev.duration_ms,
-                    }];
-                  }
+                  const updatedSteps: AgentStep[] =
+                    stepIdx >= 0
+                      ? existingSteps.map((s, idx) =>
+                          idx === stepIdx ? { ...s, status: ev.status, duration_ms: ev.duration_ms } : s
+                        )
+                      : [
+                          ...existingSteps,
+                          {
+                            tool: ev.tool,
+                            label: ev.label,
+                            summary: ev.summary,
+                            status: ev.status,
+                            duration_ms: ev.duration_ms,
+                          },
+                        ];
                   msgs[lastIdx] = {
                     ...msgs[lastIdx],
-                    metadata: {
-                      ...msgs[lastIdx].metadata,
-                      steps: updatedSteps,
-                    },
+                    metadata: { ...msgs[lastIdx].metadata, steps: updatedSteps },
                   };
                 }
                 return { messages: msgs };
@@ -415,7 +491,7 @@ export const useStrategyStore = create<StrategyState>((set, get) => ({
           if (m.id === tempAssistantMsgId && !m.content.trim()) {
             return {
               ...m,
-              content: `⚠️ Strategy generation encountered an issue: ${err.message || 'Connection closed'}. Please try again.`,
+              content: `Strategy generation encountered an issue: ${err.message || 'Connection closed'}. Please try again.`,
             };
           }
           return m;
@@ -430,7 +506,140 @@ export const useStrategyStore = create<StrategyState>((set, get) => ({
     }
   },
 
+  submitApproval: async (approved, editedArguments, note) => {
+    const sessionId = get().currentSessionId;
+    if (!sessionId) return;
+
+    const tempAssistantMsgId = `asst-hitl-${Date.now()}`;
+    const tempAssistantMsg: ChatMessage = {
+      id: tempAssistantMsgId,
+      role: 'assistant',
+      content: '',
+      metadata: { steps: [], cards: [], route: 'operator' },
+      created_at: new Date().toISOString(),
+    };
+
+    set((state) => ({
+      messages: [...state.messages, tempAssistantMsg],
+      isSending: true,
+      pendingApproval: null,
+      error: null,
+    }));
+
+    try {
+      const reqBody = JSON.stringify({
+        session_id: sessionId,
+        approved,
+        edited_arguments: editedArguments,
+        note,
+      });
+      const response = await fetchWithRefresh(SSE_APPROVE_URL, reqBody);
+      if (!response.ok) {
+        const errJson = await response.json().catch(() => ({}));
+        throw new Error(errJson?.detail || errJson?.error?.message || `HTTP ${response.status}`);
+      }
+
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error('No readable stream available from server.');
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          const trimmedLine = line.trim();
+          if (!trimmedLine.startsWith('data:')) continue;
+          const jsonStr = trimmedLine.replace(/^data:\s*/, '').trim();
+          if (!jsonStr) continue;
+          try {
+            const ev = JSON.parse(jsonStr);
+            if (ev.type === 'step') {
+              set((state) => {
+                const msgs = [...state.messages];
+                const lastIdx = msgs.length - 1;
+                if (lastIdx >= 0 && msgs[lastIdx].role === 'assistant') {
+                  const existingSteps = msgs[lastIdx].metadata?.steps || [];
+                  msgs[lastIdx] = {
+                    ...msgs[lastIdx],
+                    metadata: {
+                      ...msgs[lastIdx].metadata,
+                      steps: [
+                        ...existingSteps,
+                        {
+                          tool: ev.tool,
+                          label: ev.label,
+                          summary: ev.summary,
+                          status: ev.status,
+                          duration_ms: ev.duration_ms,
+                        },
+                      ],
+                    },
+                  };
+                }
+                return { messages: msgs };
+              });
+            } else if (ev.type === 'card') {
+              set((state) => {
+                const msgs = [...state.messages];
+                const lastIdx = msgs.length - 1;
+                if (lastIdx >= 0 && msgs[lastIdx].role === 'assistant') {
+                  const existingCards = msgs[lastIdx].metadata?.cards || [];
+                  msgs[lastIdx] = {
+                    ...msgs[lastIdx],
+                    metadata: {
+                      ...msgs[lastIdx].metadata,
+                      cards: [...existingCards, { card_type: ev.card_type, payload: ev.payload }],
+                    },
+                  };
+                }
+                return { messages: msgs };
+              });
+            } else if (ev.type === 'token') {
+              set((state) => {
+                const msgs = [...state.messages];
+                const lastIdx = msgs.length - 1;
+                if (lastIdx >= 0 && msgs[lastIdx].role === 'assistant') {
+                  msgs[lastIdx] = {
+                    ...msgs[lastIdx],
+                    content: (msgs[lastIdx].content || '') + ev.delta,
+                  };
+                }
+                return { messages: msgs };
+              });
+            } else if (ev.type === 'done' && ev.message_id) {
+              set((state) => {
+                const msgs = [...state.messages];
+                const lastIdx = msgs.length - 1;
+                if (lastIdx >= 0 && msgs[lastIdx].role === 'assistant') {
+                  msgs[lastIdx] = { ...msgs[lastIdx], id: ev.message_id };
+                }
+                return { messages: msgs, isSending: false };
+              });
+            }
+          } catch {
+            // ignore non-json line
+          }
+        }
+      }
+
+      set({ isSending: false });
+    } catch (err: any) {
+      set({ isSending: false, error: err.message || 'Failed to resume approval' });
+    }
+  },
+
   clearCurrentSession: () => {
-    set({ currentSessionId: null, messages: [], error: null, attachedTrendContext: null });
+    set({
+      currentSessionId: null,
+      messages: [],
+      error: null,
+      attachedTrendContext: null,
+      pendingApproval: null,
+    });
   },
 }));

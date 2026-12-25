@@ -1,73 +1,53 @@
-# 🚀 CreatorIQ — AI Trend Discovery, 85-Feature LightGBM Virality Engine & Creator Copilot
+# CreatorIQ — Agentic AI Growth Studio, Honest Forecasting & Closed-Loop YouTube Intelligence
 
-CreatorIQ is an autonomous AI co-pilot and growth intelligence platform for YouTube & Shorts creators. It combines live multi-source signal ingestion (YouTube Data API v3, YouTube Analytics API v2, SerpApi Google Trends, Tavily Web Search), 384-dimensional Qdrant vector clustering, an **85-Feature LightGBM Virality Classifier & 90-Day Trajectory Engine**, and a **6-Layer Context-Aware Copilot (`CopilotAgent`)** with native **Google Docs, Google Calendar, and Notion OAuth Connectors**.
+CreatorIQ is an autonomous AI growth studio for YouTube & Shorts creators combining **multilingual Hybrid Dense + BM25 RRF trend discovery**, **honest Holt Damped Conformal forecasting + offline leakage-free LightGBM**, a **LangGraph Multi-Agent Copilot with Human-in-the-Loop (`interrupt()`) & MCP v2 connectors**, **Competitor Breakout Radar**, and a **Closed-Loop Creator Studio** (Execution Pipeline, Packaging Lab, First-30s Hook Analyzer, and Proactive Weekly Briefs).
 
-> 📖 **Deep-Dive Documentation:**
-> - [Algorithms & Mathematical Models (`docs/ALGORITHMS_AND_MATHEMATICAL_MODELS.md`)](./docs/ALGORITHMS_AND_MATHEMATICAL_MODELS.md)
-> - [Copilot Agent & OAuth Connectors (`docs/COPILOT_AGENT_AND_CONNECTORS_ARCHITECTURE.md`)](./docs/COPILOT_AGENT_AND_CONNECTORS_ARCHITECTURE.md)
-> - [85-Feature LightGBM & Trajectory Pipeline (`docs/PROPHET_PIPELINE_AND_ARCHITECTURE.md`)](./docs/PROPHET_PIPELINE_AND_ARCHITECTURE.md)
+> See [`README.md`](./README.md) for the complete system diagram, port registry, and test commands.
 
 ---
 
-## 🏗️ System Architecture & Parallel Agent Tool Flow
+## 🏗️ System Flow
 
 ```mermaid
 graph TD
-    User([👤 Creator / Light-Theme SaaS UI]) -->|1. Strategy / Trend Query + SSE| Gateway[🌐 API Gateway :8000]
-    Gateway -->|2. Verified X-User-Id| Trend[⚡ Trend & Strategy Copilot :8003]
+    User([Creator — Light-Theme React SPA]) -->|REST + SSE| GW[API Gateway :8000\nRS256 JWT + X-Request-Id]
+    GW --> Trend[Trend, Agent & Studio API :8003]
+    GW --> ML[Honest ML Service :8007\nHolt Conformal + Offline LightGBM]
+    GW --> Auth[Auth & OAuth Vault :8001]
+    GW --> Channel[Channel DNA :8002]
 
-    subgraph "🧠 6-Layer Context Graph & Parallel Agent Execution"
-        Trend -->|3. Hydrate 6-Layer Context + Route| Router[🔀 3-Tier LLM Router\nGroq LPU → Gemini 2.5 → OpenRouter]
-        
-        Router -.->|Parallel asyncio.gather| T_YT[🎥 YouTube Data v3 & 2σ Outliers]
-        Router -.->|Parallel asyncio.gather| T_ML[📈 85-Feature LightGBM Engine :8007]
-        Router -.->|Parallel asyncio.gather| T_DB[(🗄️ PostgreSQL + Qdrant 384-D)]
-        Router -.->|Parallel asyncio.gather| T_Conn[🔌 Auth & Connectors :8001\nDocs / Calendar / Notion / YT Analytics]
-
-        T_YT -.->|Reach Ratio & Velocity| Trend
-        T_ML -.->|Virality Prob & 90-Day Curve| Trend
-        T_DB -.->|TVS Scores & Saved Trends| Trend
-        T_Conn -.->|Live OAuth Export & Measured Retention| Trend
-
-        Trend -->|4. Synthesize Grounded Strategy| Router
-        Trend -.->|5. Silent Background Task| Mem[🧠 CreatorMemory Fact Extractor]
+    subgraph AgenticCore["LangGraph Multi-Agent Runtime + MCP v2"]
+        Trend --> Sup[Supervisor Router]
+        Sup --> Spec[Research / Analyst / Producer / Operator]
+        Spec --> HITL[LangGraph interrupt HITL Gate]
+        HITL --> MCP[MCP v2 Connectors + 17 Pydantic Tools]
+        Spec --> LLM[LiteLLM True Streaming Gateway\nGroq → Gemini 2.5 → OpenRouter]
+        Trend --> Mem[Hybrid Semantic Memory + OTel / Langfuse]
     end
 
-    Trend -->|6. Stream SSE Tokens + Tool Telemetry + Sources| Gateway
-    Gateway -->|7. Render Split Canvas, Sources Drawer & 1-Click Exports| User
+    Worker[ARQ Worker: ciq-trend-worker] -->|6h Crons + Daily ML Train + Weekly Briefs| Trend
+    Worker --> ML
 ```
 
 ---
 
-## ✨ Core Capabilities
+## ✨ Key Capabilities
 
-### 1. 🤖 6-Layer Personalized `CopilotAgent` & 14 Parallel Tools
-- **6-Layer Living Creator Context Graph**: Automatically injects creator identity, measured YouTube Analytics retention (`averageViewPercentage`), long-term `CreatorMemory` facts, recent $2\sigma$ channel outliers, live niche radar (`TrendConcept`), and OAuth connector states into every turn.
-- **Parallel Multi-Tool Execution (`asyncio.gather`)**: Executes up to 14 tools concurrently using isolated SQLAlchemy `SessionLocal()` sessions per task (`get_youtube_trends`, `predict_trend_forecast_ml`, `find_small_channel_outliers`, `search_web`, `create_google_doc`, `schedule_calendar_event`, `create_notion_page`, etc.).
-- **3-Tier Redis-Pooled LLM Router**: Atomic round-robin key rotation (`RedisKeyPool`) with automatic per-key `429` cooldown across **Groq (`llama-3.3-70b-versatile`) → Gemini (`gemini-2.5-flash`) → OpenRouter (`gpt-4o-mini`)**.
-
-### 2. 📈 85-Feature LightGBM Virality & 90-Day Trajectory Engine (`:8007`)
-- Evaluates 85 temporal, velocity, acceleration, engagement-density, and channel-baseline features (`n_estimators=300`, `learning_rate=0.04`, `SimpleImputer(strategy="median")`, `scale_pos_weight`).
-- Projects a **90-day daily trajectory curve** (`yhat`, `yhat_lower`, `yhat_upper`), identifying exact peak windows and lifecycle stages (*emerging, growing, peaking, declining*).
-
-### 3. 🎯 4-Gate Trends Radar & $2\sigma$ Breakout Outlier Engine
-- **Subscriber-Normalized Velocity**: Scores trends using **Reach Ratio** ($R_v$), **Interaction Density** ($I_v$), and **Trend Velocity Score (TVS)** so small breakout channels surface alongside major creators.
-- **384-Dim Qdrant Clustering**: Deduplicates cross-platform signals via `all-MiniLM-L6-v2` cosine similarity ($\ge 0.80$).
-
-### 4. 🎨 Psychology-Driven Light-Theme SaaS Workspace
-- **Strict Light-Only Design System**: Warm off-white background (`#FBFAF8`), crisp white surfaces (`#FFFFFF`), pastel pink primary CTAs (`#FF98C1`), mint positive indicators (`#91F5D3`), and high-contrast ink typography (`#171717`).
-- **1-Click Workspace Exports**: Export any AI strategy brief directly to **Google Docs** or **Notion**, or schedule filming directly onto **Google Calendar**.
+1. **LangGraph Multi-Agent Copilot & HITL Safety**: Supervisor routes to 4 scoped specialists; external writes (`schedule_content_milestone`, `export_script_to_vault`) pause via native LangGraph `interrupt()` for inline user confirmation (`POST /v1/strategy/chat/approve`), with true token-by-token LiteLLM streaming and official MCP v2 connectors.
+2. **Honest ML Forecasting (`:8007`)**: Zero per-request `.fit()`, zero synthetic history fabrication (`<7` obs returns `insufficient_history`), Holt Damped Trend + Split Conformal Prediction intervals, offline leakage-free LightGBM `ModelRegistry` (`POST /internal/ml/train`), and feature-based Packaging Scoring.
+3. **Multilingual Hybrid Search & Competitor Radar**: `intfloat/multilingual-e5-small` (or `BAAI/bge-m3`) + Okapi BM25 RRF, Creator-DNA centroid personalization from actual channel outliers, and 2-unit/channel Competitor Breakout Radar (`>= 2.5x` trimmed-median alerts).
+4. **Closed-Loop Creator Studio (`/app/planner` & `/v1/studio/*`)**: Enforced content execution state machine (`idea → post_mortem`) with CTR × Retention attribution diagnosis, Multimodal Packaging Lab, First-30s Transcript Hook Analyzer, and Monday Proactive Weekly Briefs pushed by `ciq-trend-worker`.
 
 ---
 
 ## ⚡ Quick Start
 
 ```bash
-# 1. Start Backend Microservices (:8000, :8001, :8002, :8003, :8007, Postgres, Redis)
+# 1. Start Backend Microservices + Dedicated ARQ Worker
 cd backend
 docker compose up -d --build
 
 # 2. Start Frontend Dev Server (:5173)
 cd frontend
-npm run dev
+npm install && npm run dev
 ```

@@ -17,6 +17,7 @@ import { TrendsPage } from './features/trends/pages/TrendsPage';
 import { TrendDetailPage } from './features/trends/pages/TrendDetailPage';
 import { SettingsPage } from './features/settings/pages/SettingsPage';
 import { StrategyPage } from './features/strategy/pages/StrategyPage';
+import { StudioPlannerPage } from './features/planner/pages/StudioPlannerPage';
 
 
 // Public Pages
@@ -117,6 +118,10 @@ const router = createBrowserRouter([
       {
         path: 'strategy',
         element: <StrategyPage />,
+      },
+      {
+        path: 'planner',
+        element: <StudioPlannerPage />,
       },
       {
         path: 'settings',

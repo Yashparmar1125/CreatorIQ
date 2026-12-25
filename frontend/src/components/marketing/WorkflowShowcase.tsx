@@ -11,13 +11,7 @@ import {
   type MotionValue,
 } from 'framer-motion';
 import { Check, ChevronDown, FileText } from 'lucide-react';
-import {
-  GoogleCalendarLogo,
-  GoogleDriveLogo,
-  NotionLogo,
-} from '../brand/ConnectorIcons';
 import { EditorialThumbnail } from './EditorialThumbnails';
-import { CreatorWorkflowBeam } from './CreatorWorkflowBeam';
 import {
   Reveal,
   ScrollHighlightText,
@@ -30,67 +24,67 @@ import { cn } from '../../lib/utils';
 const CONTEXT_CARDS = [
   {
     title: 'Channel identity',
-    detail: 'Niche, video format, tone and target country — set once during onboarding.',
+    detail: 'Niche, video format, tone and country — set once in onboarding.',
     bg: '#FFFFFF',
     accent: '#D9CEF5',
   },
   {
     title: 'Measured retention',
-    detail: 'Average view percentage pulled from YouTube Analytics when you connect it.',
+    detail: 'Average view percentage pulled from YouTube Analytics when linked.',
     bg: '#EBFDF6',
     accent: '#91F5D3',
   },
   {
     title: 'Creator memory',
-    detail: 'Preferences you mention in chat stay remembered across future planning sessions.',
-    bg: '#FFF1F7',
+    detail: 'Preferences you share in chat stay remembered across sessions.',
+    bg: '#FFF5F9',
     accent: '#FF98C1',
   },
   {
-    title: 'Your recent breakouts',
-    detail: 'Past uploads that beat your own average — great starting points for follow-ups.',
+    title: 'Recent breakouts',
+    detail: 'Your past uploads that beat your own average — great follow-ups.',
     bg: '#F6F3FF',
     accent: '#C9BCF0',
   },
   {
-    title: 'Live niche radar',
-    detail: 'Rising topics, reach ratios and saturation signals refreshed for your category.',
+    title: 'Rising topics',
+    detail: 'Fresh niche demand and crowding signals updated for your category.',
     bg: '#FFFFFF',
     accent: '#91F5D3',
   },
   {
-    title: 'Saved topics & tools',
-    detail: 'Bookmarked trends plus whatever Docs, Notion or Calendar accounts you link.',
+    title: 'Saved ideas & tools',
+    detail: 'Bookmarked topics plus any Docs, Notion or Calendar link you enable.',
     bg: '#F6F3FF',
     accent: '#FF98C1',
   },
 ];
 
 const RECEIPTS = [
-  { tool: 'Trends radar', summary: 'Scanned 19 clustered finance topics' },
-  { tool: 'Outlier detector', summary: 'Found 4 small channels above 2σ baseline' },
-  { tool: 'Trajectory engine', summary: 'Projected 90-day curve with uncertainty band' },
-  { tool: 'Web search', summary: 'Checked competitor angles published this week' },
+  { tool: 'Trends radar', summary: 'Scanned 19 grouped finance topics' },
+  { tool: 'Breakout check', summary: 'Found 4 small channels above average' },
+  { tool: '90-day estimate', summary: 'Built demand curve with uncertainty range' },
+  { tool: 'Web angle check', summary: 'Reviewed competing videos published this week' },
 ];
 
 const CHAPTERS = [
   {
     index: '01',
-    label: 'Channel context',
-    title: 'You don’t have to re-explain your channel every time.',
-    body: 'Six layers of context ride quietly behind every question — from your audience retention to topics you bookmarked last week.',
+    label: 'Context',
+    title: 'No more re-explaining your channel.',
+    body: 'Six context layers sit quietly behind every question. Click any card to inspect what CreatorIQ remembers.',
   },
   {
     index: '02',
-    label: 'Research receipts',
-    title: 'Every recommendation shows its receipts.',
-    body: 'No black-box score handed down from nowhere. Open the drawer to see which tools ran, which uploads backed the call, and where the range widens.',
+    label: 'Proof',
+    title: 'Every pick shows its receipts.',
+    body: 'No black-box score. Open the drawer to check which tools ran and which smaller channels backed the recommendation.',
   },
   {
     index: '03',
-    label: 'Script & calendar',
-    title: 'The plan leaves the chat and lands on your desk.',
-    body: 'Export the full script to Google Docs or Notion, and book your filming morning onto Google Calendar without copying a line.',
+    label: 'Script',
+    title: 'Leave with a brief you can film.',
+    body: 'Turn the winning angle into a hook, timestamped outline, and scheduled filming slot in one click.',
   },
 ] as const;
 
@@ -113,26 +107,23 @@ function ContextDeckPanel({
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {CONTEXT_CARDS.map((card, idx) => {
         const selected = idx === activeCard;
-        const tilt = idx % 2 === 0 ? -1.4 : 1.4;
         return (
           <motion.button
             key={card.title}
             type="button"
+            aria-pressed={selected}
             onClick={() => setActiveCard(idx)}
-            whileHover={prefersReducedMotion ? undefined : { y: -4, rotate: 0, scale: 1.02 }}
-            animate={
-              prefersReducedMotion
-                ? undefined
-                : { rotate: selected ? 0 : tilt, scale: selected ? 1.03 : 1 }
-            }
-            transition={{ duration: 0.22 }}
+            whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+            transition={{ duration: 0.16 }}
             style={{
-              backgroundColor: card.bg,
-              boxShadow: selected ? `7px 7px 0 ${card.accent}` : `4px 4px 0 ${card.accent}`,
+              backgroundColor: selected ? card.bg : '#FFFFFF',
+              boxShadow: selected ? `4px 4px 0 ${card.accent}` : undefined,
             }}
             className={cn(
-              'h-full w-full cursor-pointer rounded-2xl border-[1.5px] border-[#181719] p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6]',
-              selected && 'relative z-10'
+              'h-full w-full cursor-pointer rounded-2xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6]',
+              selected
+                ? 'border-[1.5px] border-[#181719]'
+                : 'border-[#E5E0E8] hover:border-[#C9BCF0]'
             )}
           >
             <div className="flex items-center justify-between gap-2">
@@ -157,7 +148,7 @@ function ReceiptsPanel({
   prefersReducedMotion: boolean | null;
 }) {
   return (
-    <div className="rounded-2xl border-[1.5px] border-[#181719] bg-white p-5 shadow-[8px_8px_0_#91F5D3] sm:p-6">
+    <div className="rounded-2xl border-[1.5px] border-[#181719] bg-white p-5 shadow-[6px_6px_0_#91F5D3] sm:p-6">
       <button
         type="button"
         aria-expanded={receiptsOpen}
@@ -166,7 +157,7 @@ function ReceiptsPanel({
       >
         <span className="inline-flex items-center gap-2 text-xs font-bold text-[#171717] sm:text-sm">
           <Check size={15} className="text-[#167A59]" aria-hidden="true" />
-          Used 4 research tools side by side
+          Used 4 checks side by side
         </span>
         <ChevronDown
           size={16}
@@ -202,20 +193,20 @@ function ReceiptsPanel({
       </AnimatePresence>
 
       <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#EFEAF3] pt-4">
-        <div className="group overflow-hidden rounded-xl border border-[#181719]/20 transition-colors hover:border-[#181719]/50">
-          <div className="aspect-video w-full">
-            <EditorialThumbnail kind="budgeting" className="h-full w-full" />
-          </div>
-          <p className="border-t border-[#EFEAF3] px-2.5 py-1.5 text-[11px] font-bold text-[#171717]">
-            2.4× reach · Maya Lin
-          </p>
-        </div>
-        <div className="group overflow-hidden rounded-xl border border-[#181719]/20 transition-colors hover:border-[#181719]/50">
+        <div className="group overflow-hidden rounded-xl border border-[#E5E0E8]">
           <div className="aspect-video w-full">
             <EditorialThumbnail kind="desk" className="h-full w-full" />
           </div>
           <p className="border-t border-[#EFEAF3] px-2.5 py-1.5 text-[11px] font-bold text-[#171717]">
-            1.9× reach · Dev Patel
+            1.9× average · Dev Patel
+          </p>
+        </div>
+        <div className="group overflow-hidden rounded-xl border border-[#E5E0E8]">
+          <div className="aspect-video w-full">
+            <EditorialThumbnail kind="career" className="h-full w-full" />
+          </div>
+          <p className="border-t border-[#EFEAF3] px-2.5 py-1.5 text-[11px] font-bold text-[#171717]">
+            1.6× average · Priya Nair
           </p>
         </div>
       </div>
@@ -229,46 +220,46 @@ function PinnedScriptQuote({ highlightPct }: { highlightPct: MotionValue<number>
   return (
     <motion.span
       style={{
-        backgroundImage: 'linear-gradient(transparent 0%, rgba(255, 152, 193, 0.55) 0%)',
+        backgroundImage: 'linear-gradient(transparent 0%, rgba(255, 152, 193, 0.52) 0%)',
         backgroundRepeat: 'no-repeat',
         backgroundSize: bgSize,
       }}
       className="px-1 py-0.5 box-decoration-clone"
     >
-      “Most budgeting videos list ten apps you’ll abandon by Friday. I fed 90 days of real
-      transactions into one simple sheet — here’s what stood out first.”
+      “Every budget desk video skips the one hinge that wobbles first. Here’s what held up after
+      six months of daily filming.”
     </motion.span>
   );
 }
 
 function ScriptPanel({ highlightPct }: { highlightPct?: MotionValue<number> }) {
   return (
-    <div className="rounded-2xl border-[1.5px] border-[#181719] bg-white p-5 shadow-[8px_8px_0_#FF98C1] sm:p-7">
+    <div className="rounded-2xl border-[1.5px] border-[#181719] bg-white p-5 shadow-[6px_6px_0_#FF98C1] sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFEAF3] pb-3">
         <div className="flex items-center gap-2 text-sm font-bold text-[#171717]">
           <FileText size={16} className="text-[#4A2E8F]" aria-hidden="true" />
-          Script brief: monthly budget walkthrough
+          Script brief: $280 small-space desk setup
         </div>
-        <span className="font-mono text-[11px] font-semibold text-[#625D68]">12 min</span>
+        <span className="font-mono text-[11px] font-semibold text-[#625D68]">9 min</span>
       </div>
 
       <p className="mt-4 text-sm leading-relaxed text-[#171717]">
         {highlightPct ? (
           <PinnedScriptQuote highlightPct={highlightPct} />
         ) : (
-          <ScrollHighlightText color="rgba(255, 152, 193, 0.55)">
-            “Most budgeting videos list ten apps you’ll abandon by Friday. I fed 90 days of real
-            transactions into one simple sheet — here’s what stood out first.”
+          <ScrollHighlightText color="rgba(255, 152, 193, 0.52)">
+            “Every budget desk video skips the one hinge that wobbles first. Here’s what held up
+            after six months of daily filming.”
           </ScrollHighlightText>
         )}
       </p>
 
       <ul className="mt-4 space-y-2 text-xs text-[#3F3A45]">
         {[
-          ['0:00', 'Show the real spending mess vs. clean category chart'],
-          ['1:45', 'Export CSV & strip account details safely'],
-          ['5:10', 'Spot recurring leaks in four minutes flat'],
-          ['9:30', 'Link the reusable template & next-video prompt'],
+          ['0:00', 'Lead with the wobble test instead of a slow B-roll pan'],
+          ['1:30', 'Total cost breakdown vs. one-year upgrade regrets'],
+          ['4:45', 'Cable tray trick under $18 for tiny corners'],
+          ['7:50', 'Parts list link & prompt for next follow-up video'],
         ].map(([time, beat]) => (
           <li key={time} className="flex items-center gap-3">
             <span className="w-10 shrink-0 rounded bg-[#F1ECFF] py-0.5 text-center font-mono text-[11px] font-bold text-[#4A2E8F]">
@@ -278,29 +269,13 @@ function ScriptPanel({ highlightPct }: { highlightPct?: MotionValue<number> }) {
           </li>
         ))}
       </ul>
-
-      <div className="mt-5 flex flex-wrap items-center gap-2.5 border-t border-[#EFEAF3] pt-4">
-        <span className="inline-flex items-center gap-2 rounded-xl border border-[#E5E0E8] bg-[#FBFAF8] px-3 py-1.5 text-xs font-bold text-[#171717] transition-transform duration-150 hover:-translate-y-0.5 motion-reduce:transition-none">
-          <GoogleDriveLogo className="h-4 w-4" />
-          Google Docs
-        </span>
-        <span className="inline-flex items-center gap-2 rounded-xl border border-[#E5E0E8] bg-[#FBFAF8] px-3 py-1.5 text-xs font-bold text-[#171717] transition-transform duration-150 hover:-translate-y-0.5 motion-reduce:transition-none">
-          <NotionLogo className="h-4 w-4" />
-          Notion
-        </span>
-        <span className="inline-flex items-center gap-2 rounded-xl border-[1.5px] border-[#181719] bg-[#EBFDF6] px-3 py-1.5 text-xs font-bold text-[#171717] transition-transform duration-150 hover:-translate-y-0.5 motion-reduce:transition-none">
-          <GoogleCalendarLogo className="h-4 w-4" />
-          Scheduled · Tue 28
-        </span>
-      </div>
     </div>
   );
 }
 
 /**
- * Scroll-pinned 3-chapter showcase on desktop (`lg:`) driven continuously by
- * Framer Motion `useScroll` + `useSpring` + `useTransform`: panels cross-zoom,
- * tilt flat, and paint the pink highlighter directly with the scrollbar.
+ * Calm scroll-pinned 3-chapter showcase on desktop (`lg:`).
+ * One idea per step — zero duplicate chip rows or overlapping diagrams.
  */
 function PinnedStoryDesktop({
   activeCard,
@@ -341,34 +316,30 @@ function PinnedStoryDesktop({
     });
   };
 
-  // Continuous panel cross-zoom & tilt curves
-  const p1Opacity = useTransform(smooth, [0, 0.25, 0.38], [1, 1, 0]);
-  const p1Scale = useTransform(smooth, [0, 0.25, 0.38], [1, 1, 0.82]);
-  const p1Y = useTransform(smooth, [0, 0.25, 0.38], [0, 0, -70]);
-  const p1Rotate = useTransform(smooth, [0, 0.25, 0.38], [0, 0, -3]);
+  const p1Opacity = useTransform(smooth, [0, 0.27, 0.36], [1, 1, 0]);
+  const p1Scale = useTransform(smooth, [0, 0.27, 0.36], [1, 1, 0.94]);
+  const p1Y = useTransform(smooth, [0, 0.27, 0.36], [0, 0, -28]);
 
-  const p2Opacity = useTransform(smooth, [0.24, 0.38, 0.60, 0.74], [0, 1, 1, 0]);
-  const p2Scale = useTransform(smooth, [0.24, 0.38, 0.60, 0.74], [0.80, 1, 1, 0.82]);
-  const p2Y = useTransform(smooth, [0.24, 0.38, 0.60, 0.74], [90, 0, 0, -70]);
-  const p2Rotate = useTransform(smooth, [0.24, 0.38, 0.60, 0.74], [-3, 0, 0, 2.5]);
+  const p2Opacity = useTransform(smooth, [0.27, 0.36, 0.62, 0.71], [0, 1, 1, 0]);
+  const p2Scale = useTransform(smooth, [0.27, 0.36, 0.62, 0.71], [0.94, 1, 1, 0.94]);
+  const p2Y = useTransform(smooth, [0.27, 0.36, 0.62, 0.71], [32, 0, 0, -28]);
 
-  const p3Opacity = useTransform(smooth, [0.60, 0.74, 1], [0, 1, 1]);
-  const p3Scale = useTransform(smooth, [0.60, 0.74, 1], [0.80, 1, 1]);
-  const p3Y = useTransform(smooth, [0.60, 0.74, 1], [90, 0, 0]);
-  const p3Rotate = useTransform(smooth, [0.60, 0.74, 1], [3.5, 0, 0]);
+  const p3Opacity = useTransform(smooth, [0.62, 0.71, 1], [0, 1, 1]);
+  const p3Scale = useTransform(smooth, [0.62, 0.71, 1], [0.94, 1, 1]);
+  const p3Y = useTransform(smooth, [0.62, 0.71, 1], [32, 0, 0]);
 
-  const highlightPct = useTransform(smooth, [0.74, 0.96], [0, 100]);
+  const highlightPct = useTransform(smooth, [0.73, 0.94], [0, 100]);
   const progressBar = useTransform(smooth, [0, 1], [0.08, 1]);
 
   const current = CHAPTERS[chapterIdx];
 
   return (
-    <div ref={trackRef} className="relative mt-12 hidden h-[240vh] lg:block">
-      <div className="sticky top-[80px] flex h-[calc(100vh-100px)] max-h-[740px] min-h-[520px] items-center">
-        <div className="grid w-full grid-cols-12 items-center gap-10">
-          {/* Left: Vertical scrubbed progress + live chapter switcher */}
+    <div ref={trackRef} className="relative mt-10 hidden h-[210vh] lg:block">
+      <div className="sticky top-[80px] flex h-[calc(100vh-100px)] max-h-[680px] min-h-[480px] items-center">
+        <div className="grid w-full grid-cols-12 items-center gap-12">
+          {/* Left: Vertical scrubbed progress + single clean chapter block */}
           <div className="col-span-5 flex gap-6">
-            <div className="relative w-[4px] shrink-0 self-stretch overflow-hidden rounded-full bg-[#DDD2F2]">
+            <div className="relative w-[3px] shrink-0 self-stretch overflow-hidden rounded-full bg-[#DDD2F2]">
               <motion.div
                 style={{ scaleY: progressBar, transformOrigin: 'top center' }}
                 className="h-full w-full bg-gradient-to-b from-[#7C5CD6] via-[#FF98C1] to-[#16A37A] will-change-transform"
@@ -376,7 +347,7 @@ function PinnedStoryDesktop({
             </div>
 
             <div className="flex-1">
-              <div className="mb-5 flex flex-wrap gap-2">
+              <div className="mb-6 flex flex-wrap gap-2">
                 {CHAPTERS.map((ch, idx) => {
                   const active = idx === chapterIdx;
                   return (
@@ -396,7 +367,7 @@ function PinnedStoryDesktop({
                           layoutId="wf-pinned-chapter-pill"
                           transition={SPRING_PILL}
                           aria-hidden="true"
-                          className="absolute inset-0 rounded-full border-[1.5px] border-[#181719] bg-white shadow-[2px_2px_0_#D9CEF5]"
+                          className="absolute inset-0 rounded-full border-[1.5px] border-[#181719] bg-white"
                         />
                       )}
                       <span className="relative z-10 font-mono">{ch.index}</span>{' '}
@@ -409,13 +380,13 @@ function PinnedStoryDesktop({
               <AnimatePresence mode="wait">
                 <motion.div
                   key={current.index}
-                  initial={{ opacity: 0, y: 18 }}
+                  initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -14 }}
-                  transition={{ duration: 0.28, ease: EASE_PAPER }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.24, ease: EASE_PAPER }}
                 >
                   <span className="font-mono text-xs font-bold text-[#4A2E8F]">
-                    Step {current.index} / 03
+                    Step {current.index} of 03
                   </span>
                   <h3 className="mt-2 text-balance text-3xl font-bold leading-[1.15] tracking-tight text-[#171717]">
                     {current.title}
@@ -423,38 +394,13 @@ function PinnedStoryDesktop({
                   <p className="mt-3 text-[15px] leading-relaxed text-[#575161]">{current.body}</p>
                 </motion.div>
               </AnimatePresence>
-
-              {chapterIdx === 0 && (
-                <div className="mt-5 flex flex-wrap gap-1.5">
-                  {CONTEXT_CARDS.map((c, idx) => (
-                    <button
-                      key={c.title}
-                      type="button"
-                      aria-pressed={activeCard === idx}
-                      onClick={() => setActiveCard(idx)}
-                      className={cn(
-                        'cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6]',
-                        activeCard === idx
-                          ? 'border-[#181719] bg-white text-[#171717]'
-                          : 'border-[#CFC4E6] bg-white/50 text-[#575161] hover:bg-white'
-                      )}
-                    >
-                      {c.title}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <p className="mt-6 text-xs font-medium text-[#6B6573]">
-                Keep scrolling to zoom through each step, or click 01–03.
-              </p>
             </div>
           </div>
 
-          {/* Right: 3D-zooming morph stage */}
-          <div className="relative col-span-7 h-[460px]" style={{ perspective: 1300 }}>
+          {/* Right: Clean zoomed panel stage */}
+          <div className="relative col-span-7 h-[400px]">
             <motion.div
-              style={{ opacity: p1Opacity, scale: p1Scale, y: p1Y, rotate: p1Rotate }}
+              style={{ opacity: p1Opacity, scale: p1Scale, y: p1Y }}
               className={cn(
                 'absolute inset-0 flex items-center will-change-transform',
                 chapterIdx !== 0 && 'pointer-events-none'
@@ -470,7 +416,7 @@ function PinnedStoryDesktop({
             </motion.div>
 
             <motion.div
-              style={{ opacity: p2Opacity, scale: p2Scale, y: p2Y, rotate: p2Rotate }}
+              style={{ opacity: p2Opacity, scale: p2Scale, y: p2Y }}
               className={cn(
                 'absolute inset-0 flex items-center will-change-transform',
                 chapterIdx !== 1 && 'pointer-events-none'
@@ -486,7 +432,7 @@ function PinnedStoryDesktop({
             </motion.div>
 
             <motion.div
-              style={{ opacity: p3Opacity, scale: p3Scale, y: p3Y, rotate: p3Rotate }}
+              style={{ opacity: p3Opacity, scale: p3Scale, y: p3Y }}
               className={cn(
                 'absolute inset-0 flex items-center will-change-transform',
                 chapterIdx !== 2 && 'pointer-events-none'
@@ -504,9 +450,8 @@ function PinnedStoryDesktop({
 }
 
 /**
- * Editorial 3-part "How CreatorIQ works" section.
- * Uses a sticky scroll-pinned zoom showcase on desktop and bold
- * scroll-connected card zooms on mobile/tablet (and reduced-motion fallback).
+ * Simplified 3-step story: one focused idea per scroll chapter on desktop,
+ * clean stacked cards on mobile/tablet and reduced motion.
  */
 export const WorkflowShowcase: React.FC = () => {
   const prefersReducedMotion = useReducedMotion();
@@ -520,38 +465,20 @@ export const WorkflowShowcase: React.FC = () => {
       aria-labelledby="workflow-heading"
     >
       <div className="mx-auto w-full max-w-[1180px] px-5 sm:px-8">
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-5">
-            <h2
-              id="workflow-heading"
-              className="text-balance text-3xl font-bold tracking-tight text-[#171717] sm:text-4xl lg:text-[44px] lg:leading-[1.1]"
-            >
-              <TextMaskReveal>
-                From an open question to a filmed-and-scheduled plan.
-              </TextMaskReveal>
-            </h2>
-            <Reveal x={-16} y={14} delay={0.12}>
-              <p className="mt-4 max-w-lg text-base leading-relaxed text-[#575161] sm:text-lg">
-                Three honest steps — built around real creator habits instead of generic prompt boxes.
-              </p>
-            </Reveal>
-          </div>
-
-          <ScrollSettleCard
-            fromX={34}
-            fromY={60}
-            fromRotate={2.4}
-            fromRotateX={8}
-            fromScale={0.8}
-            fromOpacity={0.2}
-            offset={['start 100%', 'start 48%']}
-            className="lg:col-span-7"
+        <div className="max-w-2xl">
+          <h2
+            id="workflow-heading"
+            className="text-balance text-3xl font-bold tracking-tight text-[#171717] sm:text-4xl lg:text-[42px] lg:leading-[1.12]"
           >
-            <CreatorWorkflowBeam />
-          </ScrollSettleCard>
+            <TextMaskReveal>Three steps from question to script.</TextMaskReveal>
+          </h2>
+          <Reveal x={-12} y={10} delay={0.08}>
+            <p className="mt-3 text-base leading-relaxed text-[#575161]">
+              Scroll through the chapters below — or jump straight to 01, 02, or 03.
+            </p>
+          </Reveal>
         </div>
 
-        {/* Desktop: Sticky scroll-pinned zoom choreography */}
         {!prefersReducedMotion && (
           <PinnedStoryDesktop
             activeCard={activeCard}
@@ -562,17 +489,16 @@ export const WorkflowShowcase: React.FC = () => {
           />
         )}
 
-        {/* Mobile/Tablet + Reduced Motion: Clean stacked vertical cards with scroll zooms */}
-        <div className={cn('mt-16 space-y-16', !prefersReducedMotion && 'lg:hidden')}>
-          <div className="space-y-6">
+        <div className={cn('mt-12 space-y-14', !prefersReducedMotion && 'lg:hidden')}>
+          <div className="space-y-5">
             <div>
               <span className="font-mono text-xs font-bold text-[#4A2E8F]">01</span>
-              <h3 className="mt-2 text-2xl font-bold tracking-tight text-[#171717] sm:text-3xl">
+              <h3 className="mt-1.5 text-2xl font-bold tracking-tight text-[#171717]">
                 <TextMaskReveal>{CHAPTERS[0].title}</TextMaskReveal>
               </h3>
               <p className="mt-2 text-[15px] leading-relaxed text-[#575161]">{CHAPTERS[0].body}</p>
             </div>
-            <ScrollSettleCard fromY={64} fromScale={0.86} fromOpacity={0.25}>
+            <ScrollSettleCard fromY={32} fromScale={0.94} fromOpacity={0.45}>
               <ContextDeckPanel
                 activeCard={activeCard}
                 setActiveCard={setActiveCard}
@@ -581,15 +507,15 @@ export const WorkflowShowcase: React.FC = () => {
             </ScrollSettleCard>
           </div>
 
-          <div className="space-y-6">
+          <div className="space-y-5">
             <div>
               <span className="font-mono text-xs font-bold text-[#4A2E8F]">02</span>
-              <h3 className="mt-2 text-2xl font-bold tracking-tight text-[#171717] sm:text-3xl">
+              <h3 className="mt-1.5 text-2xl font-bold tracking-tight text-[#171717]">
                 <TextMaskReveal>{CHAPTERS[1].title}</TextMaskReveal>
               </h3>
               <p className="mt-2 text-[15px] leading-relaxed text-[#575161]">{CHAPTERS[1].body}</p>
             </div>
-            <ScrollSettleCard fromY={64} fromRotate={-1.8} fromScale={0.86} fromOpacity={0.25}>
+            <ScrollSettleCard fromY={32} fromScale={0.94} fromOpacity={0.45}>
               <ReceiptsPanel
                 receiptsOpen={receiptsOpen}
                 setReceiptsOpen={setReceiptsOpen}
@@ -598,15 +524,15 @@ export const WorkflowShowcase: React.FC = () => {
             </ScrollSettleCard>
           </div>
 
-          <div className="space-y-6">
+          <div className="space-y-5">
             <div>
               <span className="font-mono text-xs font-bold text-[#4A2E8F]">03</span>
-              <h3 className="mt-2 text-2xl font-bold tracking-tight text-[#171717] sm:text-3xl">
+              <h3 className="mt-1.5 text-2xl font-bold tracking-tight text-[#171717]">
                 <TextMaskReveal>{CHAPTERS[2].title}</TextMaskReveal>
               </h3>
               <p className="mt-2 text-[15px] leading-relaxed text-[#575161]">{CHAPTERS[2].body}</p>
             </div>
-            <ScrollSettleCard fromY={64} fromRotate={1.8} fromScale={0.86} fromOpacity={0.25}>
+            <ScrollSettleCard fromY={32} fromScale={0.94} fromOpacity={0.45}>
               <ScriptPanel />
             </ScrollSettleCard>
           </div>

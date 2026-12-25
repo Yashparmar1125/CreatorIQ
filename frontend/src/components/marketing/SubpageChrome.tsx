@@ -170,11 +170,11 @@ export const SubpageCtaCard: React.FC<SubpageCtaCardProps> = ({
   >
     <div className="mx-auto w-full max-w-[1180px] px-5 sm:px-8">
       <ScrollSettleCard
-        fromY={64}
-        fromScale={0.84}
-        fromRotateX={8}
-        fromOpacity={0.28}
-        offset={['start 100%', 'start 52%']}
+        fromY={36}
+        fromScale={0.94}
+        fromRotateX={5}
+        fromOpacity={0.45}
+        offset={['start 100%', 'start 58%']}
         className="w-full"
       >
         <div

@@ -68,16 +68,9 @@ const OUTLIER_DOTS = [
   { id: 'd10', x: 244, y: 70, breakout: false, label: '640K subs → 890K views · 1.4×' },
 ];
 
-const PREF_SWITCHES = [
-  { id: 'retention', label: 'Measured retention' },
-  { id: 'memory', label: 'Creator memory' },
-  { id: 'saved', label: 'Saved trends' },
-  { id: 'radar', label: 'Live niche radar' },
-] as const;
-
 /**
- * Lively tactile bento grid built with real photography stacks, interactive
- * outlier dots, widening trajectory bounds, and zero robotic box diagrams.
+ * Simplified 2×2 proof bento grid — zero dead-end toggles, plain-English
+ * labels, calm borders so interactive controls stand out naturally.
  */
 export const CapabilitiesBento: React.FC = () => {
   const prefersReducedMotion = useReducedMotion();
@@ -85,47 +78,42 @@ export const CapabilitiesBento: React.FC = () => {
   const [horizon, setHorizon] = useState<HorizonKey>('1m');
   const [fanned, setFanned] = useState(false);
   const [activeDot, setActiveDot] = useState(OUTLIER_DOTS[1]);
-  const [prefs, setPrefs] = useState<Record<string, boolean>>({
-    retention: true,
-    memory: true,
-    saved: true,
-    radar: false,
-  });
 
   const activeHorizon = HORIZONS[horizon];
-  const activeCount = Object.values(prefs).filter(Boolean).length;
 
   return (
-    <section id="signals" className="scroll-mt-[76px] overflow-x-clip bg-[#FBFAF8] py-20 lg:py-24" aria-labelledby="bento-heading">
+    <section
+      id="signals"
+      className="scroll-mt-[76px] overflow-x-clip bg-[#FBFAF8] py-20 lg:py-24"
+      aria-labelledby="bento-heading"
+    >
       <div className="mx-auto w-full max-w-[1180px] px-5 sm:px-8">
         <div className="max-w-2xl">
           <h2
             id="bento-heading"
             className="text-balance text-3xl font-bold tracking-tight text-[#171717] sm:text-4xl lg:text-[42px] lg:leading-[1.12]"
           >
-            <TextMaskReveal>
-              Built to keep you honest about what’s worth filming.
-            </TextMaskReveal>
+            <TextMaskReveal>Built to keep you honest about what’s worth filming.</TextMaskReveal>
           </h2>
-          <Reveal x={-16} y={14} delay={0.14}>
-            <p className="mt-4 text-base leading-relaxed text-[#625D68]">
-              Under the chat sits an 85-feature LightGBM engine and normalized YouTube signals — try
-              each card.
+          <Reveal x={-12} y={10} delay={0.08}>
+            <p className="mt-3 text-base leading-relaxed text-[#625D68]">
+              Four simple checks behind every recommendation — try switching the horizon or hovering
+              a channel dot.
             </p>
           </Reveal>
         </div>
 
-        <div className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-6">
-          {/* Tile 1: Forecast Band Explorer */}
+        <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-6">
+          {/* Card 1: Forecast Band Explorer */}
           <ScrollSettleCard
-            fromX={isDesktop ? -52 : 0}
-            fromY={76}
-            fromScale={0.8}
-            fromOpacity={0.14}
-            offset={['start 100%', 'start 46%']}
+            fromX={isDesktop ? -24 : 0}
+            fromY={36}
+            fromScale={0.93}
+            fromOpacity={0.45}
+            offset={['start 100%', 'start 58%']}
             className="md:col-span-4"
           >
-            <article className="flex h-full flex-col justify-between rounded-2xl border-[1.5px] border-[#181719] bg-white p-6 shadow-[5px_5px_0_#F1ECFF]">
+            <article className="flex h-full flex-col justify-between rounded-2xl border border-[#E5E0E8] bg-white p-6 shadow-[0_2px_10px_rgba(23,23,23,0.03)]">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="inline-flex rounded-full border border-[#E5E0E8] bg-[#FBFAF8] p-1 text-xs font-bold">
@@ -160,196 +148,144 @@ export const CapabilitiesBento: React.FC = () => {
                   </div>
 
                   <span className="font-mono text-xs font-bold text-[#171717]">
-                    <AnimatedNumber value={parseFloat(activeHorizon.score)} decimals={1} duration={360} />{' '}
+                    <AnimatedNumber
+                      value={parseFloat(activeHorizon.score)}
+                      decimals={1}
+                      duration={320}
+                    />{' '}
                     <span className="font-normal text-[#625D68]">
                       (range {activeHorizon.range})
                     </span>
                   </span>
                 </div>
 
-              <div className="mt-4 rounded-xl border border-[#EFEAF3] bg-[#FBFAF8] p-3.5">
-                <svg
-                  viewBox="0 0 400 132"
-                  className="h-auto w-full"
-                  role="img"
-                  aria-label={`Sample ${activeHorizon.label} trajectory showing widening range`}
-                >
-                  {[24, 56, 88, 116].map((y) => (
-                    <line
-                      key={y}
-                      x1="0"
-                      x2="400"
-                      y1={y}
-                      y2={y}
-                      stroke="#EAE4F0"
-                      strokeDasharray={y === 116 ? undefined : '4 4'}
-                    />
-                  ))}
-                  <path
-                    d="M 10 104 C 52 96, 86 88, 124 84 C 158 80, 188 76, 218 68 L 218 116 L 10 116 Z"
-                    fill="#F1ECFF"
-                  />
-                  <path
-                    d="M 10 104 C 52 96, 86 88, 124 84 C 158 80, 188 76, 218 68"
-                    fill="none"
-                    stroke="#7C5CD6"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                  />
-                  <line
-                    x1="218"
-                    y1="10"
-                    x2="218"
-                    y2="116"
-                    stroke="#181719"
-                    strokeOpacity="0.3"
-                    strokeDasharray="3 3"
-                  />
-                  <motion.path
-                    key={`band-${horizon}`}
-                    d={activeHorizon.bandPath}
-                    fill="#FFE4EE"
-                    initial={prefersReducedMotion ? false : { opacity: 0.25 }}
-                    animate={{ opacity: 0.95 }}
-                    transition={{ duration: 0.28 }}
-                  />
-                  <defs>
-                    <clipPath id="bento-forecast-clip">
-                      <motion.rect
-                        key={`clip-${horizon}`}
-                        x="214"
-                        y="0"
-                        height="132"
-                        initial={prefersReducedMotion ? false : { width: 32 }}
-                        animate={{ width: 186 }}
-                        transition={{ duration: 0.38, ease: EASE_PAPER }}
+                <div className="mt-4 rounded-xl border border-[#EFEAF3] bg-[#FBFAF8] p-3.5">
+                  <svg
+                    viewBox="0 0 400 132"
+                    className="h-auto w-full"
+                    role="img"
+                    aria-label={`Sample ${activeHorizon.label} estimate showing a widening uncertainty band`}
+                  >
+                    {[24, 56, 88, 116].map((y) => (
+                      <line
+                        key={y}
+                        x1="0"
+                        x2="400"
+                        y1={y}
+                        y2={y}
+                        stroke="#EAE4F0"
+                        strokeDasharray={y === 116 ? undefined : '4 4'}
                       />
-                    </clipPath>
-                  </defs>
-                  <path
-                    d={activeHorizon.forecastPath}
-                    fill="none"
-                    stroke="#E0548A"
-                    strokeWidth="2.5"
-                    strokeDasharray="6 4"
-                    strokeLinecap="round"
-                    clipPath="url(#bento-forecast-clip)"
-                  />
-                  <circle cx="218" cy="68" r="3.5" fill="#7C5CD6" />
-                  <motion.circle
-                    key={`dot-${horizon}`}
-                    cx={activeHorizon.endX}
-                    cy={activeHorizon.endY}
-                    r="3.5"
-                    fill="#E0548A"
-                    initial={prefersReducedMotion ? false : { scale: 0 }}
-                    animate={{ scale: 1 }}
-                    transition={{ delay: 0.2, ...SPRING_PILL }}
-                    style={{ transformOrigin: `${activeHorizon.endX}px ${activeHorizon.endY}px` }}
-                  />
-                </svg>
+                    ))}
+                    <path
+                      d="M 10 104 C 52 96, 86 88, 124 84 C 158 80, 188 76, 218 68 L 218 116 L 10 116 Z"
+                      fill="#F1ECFF"
+                    />
+                    <path
+                      d="M 10 104 C 52 96, 86 88, 124 84 C 158 80, 188 76, 218 68"
+                      fill="none"
+                      stroke="#7C5CD6"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                    />
+                    <line
+                      x1="218"
+                      y1="10"
+                      x2="218"
+                      y2="116"
+                      stroke="#181719"
+                      strokeOpacity="0.3"
+                      strokeDasharray="3 3"
+                    />
+                    <motion.path
+                      key={`band-${horizon}`}
+                      d={activeHorizon.bandPath}
+                      fill="#FFE4EE"
+                      initial={prefersReducedMotion ? false : { opacity: 0.25 }}
+                      animate={{ opacity: 0.95 }}
+                      transition={{ duration: 0.26 }}
+                    />
+                    <defs>
+                      <clipPath id="bento-forecast-clip">
+                        <motion.rect
+                          key={`clip-${horizon}`}
+                          x="214"
+                          y="0"
+                          height="132"
+                          initial={prefersReducedMotion ? false : { width: 32 }}
+                          animate={{ width: 186 }}
+                          transition={{ duration: 0.36, ease: EASE_PAPER }}
+                        />
+                      </clipPath>
+                    </defs>
+                    <path
+                      d={activeHorizon.forecastPath}
+                      fill="none"
+                      stroke="#E0548A"
+                      strokeWidth="2.5"
+                      strokeDasharray="6 4"
+                      strokeLinecap="round"
+                      clipPath="url(#bento-forecast-clip)"
+                    />
+                    <circle cx="218" cy="68" r="3.5" fill="#7C5CD6" />
+                    <motion.circle
+                      key={`dot-${horizon}`}
+                      cx={activeHorizon.endX}
+                      cy={activeHorizon.endY}
+                      r="3.5"
+                      fill="#E0548A"
+                      initial={prefersReducedMotion ? false : { scale: 0 }}
+                      animate={{ scale: 1 }}
+                      transition={{ delay: 0.18, ...SPRING_PILL }}
+                      style={{
+                        transformOrigin: `${activeHorizon.endX}px ${activeHorizon.endY}px`,
+                      }}
+                    />
+                  </svg>
+                </div>
               </div>
-            </div>
 
-            <div className="mt-5">
-              <h3 className="text-lg font-bold tracking-tight text-[#171717]">
-                90-day curves with an honest uncertainty band
-              </h3>
-              <p className="mt-1 text-sm leading-relaxed text-[#625D68]">
-                Push further into the future and the pink band widens naturally — an estimate never
-                masquerades as a promise.
-              </p>
-            </div>
+              <div className="mt-5">
+                <h3 className="text-lg font-bold tracking-tight text-[#171717]">
+                  90-day estimates with a clear range
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed text-[#625D68]">
+                  Look further ahead and the pink band widens naturally — estimates never pretend
+                  to be promises.
+                </p>
+              </div>
             </article>
           </ScrollSettleCard>
 
-          {/* Tile 2: Real Stacked Thumbnail Clustering Deck (No robotic A/B/C boxes!) */}
+          {/* Card 2: Interactive Small-Channel Breakouts */}
           <ScrollSettleCard
-            fromX={isDesktop ? 52 : 0}
-            fromY={98}
-            fromRotate={isDesktop ? 4 : 1.5}
-            fromScale={0.78}
-            fromOpacity={0.14}
-            offset={['start 100%', 'start 46%']}
+            fromX={isDesktop ? 24 : 0}
+            fromY={44}
+            fromScale={0.93}
+            fromOpacity={0.45}
+            offset={['start 100%', 'start 58%']}
             className="md:col-span-2"
           >
-            <article className="flex h-full flex-col justify-between rounded-2xl border-[1.5px] border-[#181719] bg-white p-6 shadow-[5px_5px_0_#FF98C1]">
-            <button
-              type="button"
-              onClick={() => setFanned((f) => !f)}
-              onMouseEnter={() => setFanned(true)}
-              onMouseLeave={() => setFanned(false)}
-              aria-label="Toggle fanned view of clustered video thumbnails"
-              className="relative flex h-[156px] w-full cursor-pointer items-center justify-center rounded-xl border border-[#EFEAF3] bg-[#FBFAF8] p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6]"
-            >
-              {([
-                {
-                  kind: 'editing' as EditorialThumbKind,
-                  base: { x: -24, y: 10, rotate: -10 },
-                  open: { x: -64, y: 12, rotate: -14 },
-                },
-                {
-                  kind: 'desk' as EditorialThumbKind,
-                  base: { x: 24, y: 10, rotate: 9 },
-                  open: { x: 64, y: 12, rotate: 14 },
-                },
-                {
-                  kind: 'budgeting' as EditorialThumbKind,
-                  base: { x: 0, y: -4, rotate: -1 },
-                  open: { x: 0, y: -10, rotate: 0 },
-                },
-              ]).map((card, i) => (
-                <motion.div
-                  key={card.kind}
-                  animate={prefersReducedMotion ? undefined : fanned ? card.open : card.base}
-                  transition={{ type: 'spring', stiffness: 260, damping: 20 }}
-                  style={{ zIndex: i + 1 }}
-                  className="absolute aspect-video w-[124px] overflow-hidden rounded-lg border-[1.5px] border-[#181719] bg-white shadow-sm"
-                >
-                  <EditorialThumbnail kind={card.kind} className="h-full w-full" />
-                </motion.div>
-              ))}
-              <span className="absolute bottom-2 rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-bold text-[#4A2E8F] shadow-2xs border border-[#E5E0E8]">
-                {fanned ? '3 related uploads → 1 topic' : 'Hover or tap to fan'}
-              </span>
-            </button>
-
-            <div className="mt-5">
-              <h3 className="text-lg font-bold tracking-tight text-[#171717]">
-                Duplicate videos grouped cleanly
-              </h3>
-              <p className="mt-1 text-sm leading-relaxed text-[#625D68]">
-                Related uploads cluster into one clear topic instead of burying you in repetitive
-                keyword variations.
-              </p>
-            </div>
-            </article>
-          </ScrollSettleCard>
-        </div>
-
-        <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-6">
-          {/* Tile 3: Interactive 2σ Outlier Scatter Plot */}
-          <ScrollSettleCard
-            fromX={isDesktop ? -44 : 0}
-            fromY={78}
-            fromRotate={isDesktop ? -3.5 : -1}
-            fromScale={0.8}
-            fromOpacity={0.14}
-            offset={['start 100%', 'start 48%']}
-            className="md:col-span-2"
-          >
-            <article className="flex h-full flex-col justify-between rounded-2xl border-[1.5px] border-[#181719] bg-white p-6 shadow-[5px_5px_0_#91F5D3]">
+            <article className="flex h-full flex-col justify-between rounded-2xl border border-[#E5E0E8] bg-white p-6 shadow-[0_2px_10px_rgba(23,23,23,0.03)]">
               <div className="rounded-xl border border-[#EFEAF3] bg-[#FBFAF8] p-3">
                 <svg
                   viewBox="0 0 280 124"
                   className="h-auto w-full"
                   role="img"
-                  aria-label="Interactive scatter plot of small-channel breakouts compared to large channels"
+                  aria-label="Interactive chart comparing small-channel breakouts against larger channels"
                 >
                   <rect x="28" y="14" width="116" height="66" rx="6" fill="#91F5D3" fillOpacity="0.22" />
-                  <line x1="28" y1="80" x2="268" y2="80" stroke="#7C5CD6" strokeDasharray="4 4" strokeOpacity="0.65" />
+                  <line
+                    x1="28"
+                    y1="80"
+                    x2="268"
+                    y2="80"
+                    stroke="#7C5CD6"
+                    strokeDasharray="4 4"
+                    strokeOpacity="0.65"
+                  />
                   <text x="266" y="94" textAnchor="end" fill="#4A2E8F" fontSize="9" fontWeight="700">
-                    1× baseline
+                    1× average
                   </text>
                   <line x1="28" y1="12" x2="28" y2="108" stroke="#D5CEDE" />
                   <line x1="28" y1="108" x2="268" y2="108" stroke="#D5CEDE" />
@@ -377,7 +313,7 @@ export const CapabilitiesBento: React.FC = () => {
                         initial={prefersReducedMotion ? false : { scale: 0, opacity: 0 }}
                         whileInView={{ scale: 1, opacity: 1 }}
                         viewport={REVEAL_VIEWPORT}
-                        transition={{ delay: 0.08 + idx * 0.045, ...SPRING_PILL }}
+                        transition={{ delay: 0.05 + idx * 0.03, ...SPRING_PILL }}
                         style={{ transformOrigin: `${pt.x}px ${pt.y}px` }}
                         onMouseEnter={() => setActiveDot(pt)}
                         onFocus={() => setActiveDot(pt)}
@@ -416,121 +352,119 @@ export const CapabilitiesBento: React.FC = () => {
 
               <div className="mt-5">
                 <h3 className="text-lg font-bold tracking-tight text-[#171717]">
-                  Small-channel breakouts surface first
+                  Small-channel breakouts first
                 </h3>
                 <p className="mt-1 text-sm leading-relaxed text-[#625D68]">
-                  Hover any dot. Views are normalized against subscribers so growing channels aren’t
-                  drowned out by giants.
+                  Views are compared against channel size so growing creators aren’t drowned out by
+                  giants.
                 </p>
               </div>
             </article>
           </ScrollSettleCard>
 
-          {/* Tile 4: Tactile Context Toggles */}
+          {/* Card 3: Grouped Duplicate Uploads */}
           <ScrollSettleCard
-            fromY={108}
-            fromScale={0.76}
-            fromOpacity={0.14}
-            offset={['start 100%', 'start 48%']}
-            className="md:col-span-2"
+            fromX={isDesktop ? -20 : 0}
+            fromY={36}
+            fromScale={0.93}
+            fromOpacity={0.45}
+            offset={['start 100%', 'start 60%']}
+            className="md:col-span-3"
           >
-            <article className="flex h-full flex-col justify-between rounded-2xl border-[1.5px] border-[#181719] bg-white p-6 shadow-[5px_5px_0_#D9CEF5]">
-              <div>
-                <div className="mb-3 flex items-center justify-between text-xs font-bold">
-                  <span className="text-[#171717]">Context layers</span>
-                  <span className="font-mono text-[#4A2E8F]">
-                    <AnimatedNumber value={activeCount} duration={220} />/4 on
-                  </span>
-                </div>
-                <div className="space-y-2">
-                  {PREF_SWITCHES.map((item) => {
-                    const checked = prefs[item.id];
-                    return (
-                      <motion.button
-                        key={item.id}
-                        type="button"
-                        role="switch"
-                        aria-checked={checked}
-                        whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
-                        onClick={() => setPrefs((p) => ({ ...p, [item.id]: !p[item.id] }))}
-                        className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[#E5E0E8] bg-[#FBFAF8] px-3 py-2 text-left text-xs font-semibold text-[#171717] transition-colors hover:border-[#181719] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6]"
-                      >
-                        <span>{item.label}</span>
-                        <span
-                          className={cn(
-                            'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-[#181719]/25 transition-colors duration-200',
-                            checked ? 'bg-[#91F5D3]' : 'bg-[#E5E0E8]'
-                          )}
-                        >
-                          <motion.span
-                            initial={false}
-                            animate={{ x: checked ? 18 : 2 }}
-                            transition={prefersReducedMotion ? { duration: 0 } : SPRING_PILL}
-                            className="inline-block h-3.5 w-3.5 rounded-full border border-[#181719]/40 bg-white"
-                          />
-                        </span>
-                      </motion.button>
-                    );
-                  })}
-                </div>
-              </div>
+            <article className="flex h-full flex-col justify-between gap-5 rounded-2xl border border-[#E5E0E8] bg-white p-6 shadow-[0_2px_10px_rgba(23,23,23,0.03)] sm:flex-row sm:items-center">
+              <button
+                type="button"
+                onClick={() => setFanned((f) => !f)}
+                onMouseEnter={() => setFanned(true)}
+                onMouseLeave={() => setFanned(false)}
+                aria-label="Toggle fanned view of clustered video thumbnails"
+                className="relative flex h-[132px] w-full shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#EFEAF3] bg-[#FBFAF8] p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CD6] sm:w-[220px]"
+              >
+                {([
+                  {
+                    kind: 'editing' as EditorialThumbKind,
+                    base: { x: -20, y: 8, rotate: -9 },
+                    open: { x: -50, y: 8, rotate: -13 },
+                  },
+                  {
+                    kind: 'desk' as EditorialThumbKind,
+                    base: { x: 20, y: 8, rotate: 8 },
+                    open: { x: 50, y: 8, rotate: 13 },
+                  },
+                  {
+                    kind: 'budgeting' as EditorialThumbKind,
+                    base: { x: 0, y: -4, rotate: -1 },
+                    open: { x: 0, y: -8, rotate: 0 },
+                  },
+                ]).map((card, i) => (
+                  <motion.div
+                    key={card.kind}
+                    animate={prefersReducedMotion ? undefined : fanned ? card.open : card.base}
+                    transition={{ type: 'spring', stiffness: 260, damping: 20 }}
+                    style={{ zIndex: i + 1 }}
+                    className="absolute aspect-video w-[108px] overflow-hidden rounded-lg border-[1.5px] border-[#181719] bg-white shadow-sm"
+                  >
+                    <EditorialThumbnail kind={card.kind} className="h-full w-full" />
+                  </motion.div>
+                ))}
+                <span className="absolute bottom-2 rounded-full border border-[#E5E0E8] bg-white/95 px-2 py-0.5 text-[10px] font-bold text-[#4A2E8F]">
+                  {fanned ? '3 uploads → 1 topic' : 'Hover to fan'}
+                </span>
+              </button>
 
-              <div className="mt-5">
+              <div>
                 <h3 className="text-lg font-bold tracking-tight text-[#171717]">
-                  Tuned to your channel
+                  Duplicate topics grouped cleanly
                 </h3>
-                <p className="mt-1 text-sm leading-relaxed text-[#625D68]">
-                  Every answer reflects your niche, retention, memory and saved trends rather than a
-                  generic playbook.
+                <p className="mt-1.5 text-sm leading-relaxed text-[#625D68]">
+                  Similar uploads fold into one clear idea instead of flooding your list with repeat
+                  keywords.
                 </p>
               </div>
             </article>
           </ScrollSettleCard>
 
-          {/* Tile 5: Calm Privacy Card */}
+          {/* Card 4: Calm Read-Only Privacy Guarantee */}
           <ScrollSettleCard
-            fromX={isDesktop ? 44 : 0}
-            fromY={78}
-            fromRotate={isDesktop ? 3.5 : 1}
-            fromScale={0.8}
-            fromOpacity={0.14}
-            offset={['start 100%', 'start 48%']}
-            className="md:col-span-2"
+            fromX={isDesktop ? 20 : 0}
+            fromY={44}
+            fromScale={0.93}
+            fromOpacity={0.45}
+            offset={['start 100%', 'start 60%']}
+            className="md:col-span-3"
           >
-            <article className="flex h-full flex-col justify-between rounded-2xl border-[1.5px] border-[#181719] bg-[#EBFDF6] p-6 shadow-[5px_5px_0_#181719]/10">
-              <div>
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl border-[1.5px] border-[#181719] bg-white text-[#167A59]">
-                    <ShieldCheck size={18} aria-hidden="true" />
-                  </span>
-                  <div>
-                    <p className="text-xs font-bold text-[#171717]">YouTube OAuth · read-only</p>
-                    <p className="text-[11px] text-[#17453A]">Disconnect anytime</p>
-                  </div>
+            <article className="flex h-full flex-col justify-between gap-4 rounded-2xl border border-[#CBEEDF] bg-[#EBFDF6] p-6">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#CBEEDF] bg-white text-[#167A59]">
+                  <ShieldCheck size={19} aria-hidden="true" />
+                </span>
+                <div>
+                  <h3 className="flex items-center gap-1.5 text-lg font-bold tracking-tight text-[#171717]">
+                    <Lock size={15} className="text-[#167A59]" aria-hidden="true" />
+                    Read-only &amp; yours
+                  </h3>
+                  <p className="text-xs font-medium text-[#17453A]">
+                    Disconnect anytime in one click.
+                  </p>
                 </div>
-                <ul className="mt-4 space-y-2.5 text-xs font-medium text-[#17453A]">
-                  {[
-                    'Starts with public signals only',
-                    'Docs, Notion & Calendar write only when you ask',
-                    'Never posts or edits your channel',
-                  ].map((line) => (
-                    <li key={line} className="flex items-start gap-2">
-                      <Check size={14} className="mt-0.5 shrink-0 text-[#167A59]" aria-hidden="true" />
-                      <span>{line}</span>
-                    </li>
-                  ))}
-                </ul>
               </div>
-
-              <div className="mt-5">
-                <h3 className="flex items-center gap-1.5 text-lg font-bold tracking-tight text-[#171717]">
-                  <Lock size={15} className="text-[#167A59]" aria-hidden="true" />
-                  Your channel stays yours
-                </h3>
-                <p className="mt-1 text-sm leading-relaxed text-[#17453A]/90">
-                  Every permission is shown plainly before you connect.
-                </p>
-              </div>
+              <ul className="grid grid-cols-1 gap-2 text-xs font-medium text-[#17453A] sm:grid-cols-2">
+                {[
+                  'Starts with public signals only',
+                  'Never posts or edits your channel',
+                  'Docs & Notion write only when asked',
+                  'Every permission shown up front',
+                ].map((line) => (
+                  <li key={line} className="flex items-start gap-2">
+                    <Check
+                      size={14}
+                      className="mt-0.5 shrink-0 text-[#167A59]"
+                      aria-hidden="true"
+                    />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
             </article>
           </ScrollSettleCard>
         </div>
